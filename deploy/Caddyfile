@@ -1,0 +1,9 @@
+# HTTPS front for the "caddy" profile in docker-compose.yml. Caddy gets and renews a Let's Encrypt
+# certificate for APP_HOST by itself; it only needs ports 80 and 443 open and the hostname's DNS
+# pointing at this server. Store subdomains are not served here (VITE_STORE_URLS=path).
+{$APP_HOST} {
+	encode zstd gzip
+	# Passes the original Host and sets X-Forwarded-For / X-Forwarded-Proto; the app reads them via
+	# ADDRESS_HEADER=x-forwarded-for, XFF_DEPTH=1 and PROTOCOL_HEADER=x-forwarded-proto
+	reverse_proxy app:3000
+}

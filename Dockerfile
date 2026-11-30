@@ -18,9 +18,11 @@ RUN pnpm install --frozen-lockfile
 COPY . .
 ARG PUBLIC_APP_URL
 ARG VITE_ROOT_DOMAIN
+# Optional: "path" for <app>/store/<slug> store URLs instead of <slug>.<root domain>
+ARG VITE_STORE_URLS=
 RUN test -n "$PUBLIC_APP_URL" && test -n "$VITE_ROOT_DOMAIN" || \
 	(echo "Build args PUBLIC_APP_URL and VITE_ROOT_DOMAIN are required" && exit 1)
-ENV PUBLIC_APP_URL=$PUBLIC_APP_URL VITE_ROOT_DOMAIN=$VITE_ROOT_DOMAIN
+ENV PUBLIC_APP_URL=$PUBLIC_APP_URL VITE_ROOT_DOMAIN=$VITE_ROOT_DOMAIN VITE_STORE_URLS=$VITE_STORE_URLS
 RUN pnpm build
 
 FROM node:22-bookworm-slim

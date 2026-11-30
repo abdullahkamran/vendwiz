@@ -1,4 +1,6 @@
 <script lang="ts">
+	import { storeAddress } from '$lib/storeUrls';
+
 	interface Props {
 		ondone: (subdomain: string) => void;
 	}
@@ -84,7 +86,7 @@
 	<div>
 		<h2 class="text-xl font-semibold text-[var(--color-primary)]">Claim your subdomain</h2>
 		<p class="mt-1 text-sm text-[var(--color-text-muted)]">
-			Your store will be reachable at <strong>{subdomain || 'yourstore'}.vendwiz.com</strong>
+			Your store will be reachable at <strong>{storeAddress(subdomain || 'yourstore')}</strong>
 		</p>
 	</div>
 
@@ -135,7 +137,7 @@
 				<p class="text-xs text-red-600">{validationError}</p>
 			{:else if available === true}
 				<p class="text-xs text-green-600">
-					<strong>{subdomain}.vendwiz.com</strong> is available!
+					<strong>{storeAddress(subdomain)}</strong> is available!
 				</p>
 			{:else if available === false}
 				<p class="text-xs text-red-600">This subdomain is already taken.</p>

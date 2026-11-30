@@ -2,9 +2,13 @@
 #
 #   app      the SvelteKit server, reachable only inside this network
 #   migrate  applies pending migrations, then exits; app starts only if it succeeded
-#   tunnel   Cloudflare Tunnel: serves the app on your domain and all store subdomains with HTTPS,
-#            with no open ports or certificates on the server
 #   backup   daily pg_dump of the database to a private R2 bucket
+#
+# How the app is reached from the internet, picked with COMPOSE_PROFILES in .env (exactly one):
+#   caddy    Caddy on ports 80/443 with a Let's Encrypt certificate for APP_HOST. For DNS hosted
+#            anywhere (e.g. Vercel): an A record to this server. See deploy/Caddyfile.
+#   tunnel   Cloudflare Tunnel: no open ports or certificates on the server, and can serve every
+#            store subdomain. Needs the domain's DNS on Cloudflare.
 #
 # All settings come from .env next to this file (see .env.example). Deploy / update:
 #   git pull && docker compose up -d --build
@@ -15,6 +19,7 @@ x-app: &app
     args:
       PUBLIC_APP_URL: ${PUBLIC_APP_URL:?set PUBLIC_APP_URL in .env}
       VITE_ROOT_DOMAIN: ${VITE_ROOT_DOMAIN:?set VITE_ROOT_DOMAIN in .env}
+      VITE_STORE_URLS: ${VITE_STORE_URLS:-}
   image: vendwiz-app
   env_file: .env
 
@@ -38,10 +43,28 @@ services:
       retries: 3
 
   tunnel:
+    profiles: [tunnel]
     image: cloudflare/cloudflared:2026.9.3
     command: ["tunnel", "--no-autoupdate", "run"]
     environment:
-      TUNNEL_TOKEN: ${CLOUDFLARE_TUNNEL_TOKEN:?set CLOUDFLARE_TUNNEL_TOKEN in .env}
+      TUNNEL_TOKEN: ${CLOUDFLARE_TUNNEL_TOKEN:-}
+    restart: unless-stopped
+    depends_on:
+      - app
+
+  caddy:
+    profiles: [caddy]
+    image: caddy:2-alpine
+    ports:
+      - "80:80"
+      - "443:443"
+      - "443:443/udp"
+    environment:
+      APP_HOST: ${APP_HOST:-}
+    volumes:
+      - ./deploy/Caddyfile:/etc/caddy/Caddyfile:ro
+      - caddy_data:/data
+      - caddy_config:/config
     restart: unless-stopped
     depends_on:
       - app
@@ -53,3 +76,7 @@ services:
       - ./scripts/backup.sh:/backup.sh:ro
     env_file: .env
     restart: unless-stopped
+
+volumes:
+  caddy_data:      # certificates: keep it, or Let's Encrypt rate limits can bite on rebuilds
+  caddy_config:

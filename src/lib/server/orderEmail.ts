@@ -10,6 +10,7 @@
 import { env } from '$env/dynamic/private';
 import { themeColorFor } from '$lib/seo';
 import { mediaUrl } from '$lib/media';
+import { storeUrlsByPath } from '$lib/storeUrls';
 import { bankDetailRows, hasBankDetails, paymentLabel, type BankFields } from '$lib/paymentInfo';
 
 export function htmlEscape(str: string): string {
@@ -75,11 +76,17 @@ function appUrl(): URL {
 	}
 }
 
-/** Public URL of the store's storefront. Local dev uses the /store/<slug> path fallback. */
+/** Public URL of the store's storefront. Uses the /store/<slug> path when VITE_STORE_URLS=path
+ *  (see $lib/storeUrls) and in local dev; otherwise <slug>.<root domain>. */
 export function storeBaseUrl(subdomain: string): string {
 	const app = appUrl();
 	const root = import.meta.env.VITE_ROOT_DOMAIN ?? 'vendwiz.com';
-	if (root === 'localhost' || app.hostname === 'localhost' || /^[\d.]+$/.test(app.hostname)) {
+	if (
+		storeUrlsByPath ||
+		root === 'localhost' ||
+		app.hostname === 'localhost' ||
+		/^[\d.]+$/.test(app.hostname)
+	) {
 		return `${app.origin}/store/${subdomain}`;
 	}
 	return `${app.protocol}//${subdomain}.${root}`;
