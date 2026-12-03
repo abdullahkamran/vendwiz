@@ -11,10 +11,13 @@ export const load: LayoutServerLoad = async ({ locals }) => {
 		throw redirect(302, '/login');
 	}
 
-	// Must have an active store
-	const store = await db.query.stores.findFirst({
-		where: eq(stores.ownerId, locals.user.id)
-	});
+	// Must have an active store. adminStoreHook already loaded the user's own store; only query
+	// when locals.store is something else (e.g. admin opened on a storefront subdomain).
+	const userId = locals.user.id;
+	const store =
+		locals.store?.ownerId === userId
+			? locals.store
+			: await db.query.stores.findFirst({ where: eq(stores.ownerId, userId) });
 
 	if (!store || !store.isActive) {
 		throw redirect(302, '/onboarding');

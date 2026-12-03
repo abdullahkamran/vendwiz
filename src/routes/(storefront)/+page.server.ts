@@ -1,7 +1,7 @@
 import type { PageServerLoad } from './$types';
 import { db } from '$lib/server/db';
-import { products, categories } from '$lib/server/db/schema';
-import { eq, desc, and, asc } from 'drizzle-orm';
+import { products } from '$lib/server/db/schema';
+import { eq, desc, and } from 'drizzle-orm';
 
 export const load: PageServerLoad = async ({ locals }) => {
   // store is guaranteed by layout load
@@ -22,12 +22,6 @@ export const load: PageServerLoad = async ({ locals }) => {
     return { ...p, imageUrl: imgs[0]?.url ?? null };
   });
 
-  // All categories for 3-column grid (ordered; tree-slicing to 6 parents done in template)
-  const allCategories = await db
-    .select()
-    .from(categories)
-    .where(and(eq(categories.storeId, storeId), eq(categories.isDefault, false)))
-    .orderBy(asc(categories.sortOrder), asc(categories.name));
-
-  return { featured, categories: allCategories };
+  // `categories` for the grid comes from the storefront layout load (same query)
+  return { featured };
 };

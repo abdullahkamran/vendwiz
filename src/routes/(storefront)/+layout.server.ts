@@ -16,15 +16,16 @@ export const load: LayoutServerLoad = async ({ locals, url }) => {
 
   if (store.isActive === false) throw error(404, 'Store not found');
 
-  // Load categories for the nav drawer
-  const storeCategories = await db
-    .select()
-    .from(categories)
-    .where(and(eq(categories.storeId, store.id), eq(categories.isDefault, false)))
-    .orderBy(asc(categories.sortOrder), asc(categories.name));
-
-  // Reels only appear in the menus once the store has at least one reel to show
-  const hasReelsPromise = storeHasReels(store.id);
+  // Categories for the nav drawer (pages read them from here too), and whether the store has
+  // reels: reels only appear in the menus once there is at least one to show. Run in parallel.
+  const [storeCategories, hasReels] = await Promise.all([
+    db
+      .select()
+      .from(categories)
+      .where(and(eq(categories.storeId, store.id), eq(categories.isDefault, false)))
+      .orderBy(asc(categories.sortOrder), asc(categories.name)),
+    storeHasReels(store.id)
+  ]);
 
   // Derive basePath: non-empty only on path-based access (e.g. /store/mystore).
   // On subdomain access the original pathname is / or /products etc., so no match.
@@ -33,7 +34,7 @@ export const load: LayoutServerLoad = async ({ locals, url }) => {
   return {
     store,
     categories: storeCategories,
-    hasReels: await hasReelsPromise,
+    hasReels,
     basePath
   };
 };
