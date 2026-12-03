@@ -8,11 +8,12 @@
 //   2. uploads the build, what the server needs to install and migrate (a few MB), and .env.prod
 //   3. on the server: unpacks into ~/apps/vendwiz/releases/<id> with .env.prod as its .env,
 //      installs production dependencies, runs migrations, points ~/apps/vendwiz/current at the
-//      new release and restarts the systemd service, which runs `node build`. If the app does
-//      not answer afterwards, it switches back to the previous release (and its settings).
+//      new release and (re)starts it with pm2 (deploy/ecosystem.config.cjs, `node build` on PORT).
+//      If the app does not answer afterwards, it switches back to the previous release (and its
+//      settings).
 //
 // Nothing changes on the server until install and migrations have succeeded, and the old release
-// keeps serving until the restart. Keeps the 3 newest releases.
+// keeps serving until the switch. Keeps the 3 newest releases.
 //
 // Settings, from the environment or .env.prod:
 //   DEPLOY_HOST      user@server, e.g. deploy@203.0.113.10   (required)
@@ -37,7 +38,7 @@ const SHIP = [
 	'.npmrc',
 	'drizzle',
 	'scripts/migrate.mjs',
-	'deploy/vendwiz.service'
+	'deploy/ecosystem.config.cjs'
 ];
 // Baked into the build, so they must come from .env.prod
 const BUILD_REQUIRED = ['PUBLIC_APP_URL', 'VITE_ROOT_DOMAIN'];
@@ -141,11 +142,14 @@ node scripts/migrate.mjs
 PREV="$(readlink "$BASE/current" 2>/dev/null || true)"
 ln -sfn "$DIR" "$BASE/current"
 
-mkdir -p "$HOME/.config/systemd/user"
-cp deploy/$APP.service "$HOME/.config/systemd/user/$APP.service"
-systemctl --user daemon-reload
-systemctl --user enable --quiet "$APP"
-systemctl --user restart "$APP"
+# Start the release with pm2. Deleting first makes pm2 take the new release's folder, script and
+# settings; pm2 restart would keep the old ones.
+start() {
+  pm2 delete "$APP" >/dev/null 2>&1 || true
+  pm2 start "$1/deploy/ecosystem.config.cjs" >/dev/null
+  pm2 save >/dev/null
+}
+start "$DIR"
 
 healthy() {
   for _ in $(seq 1 30); do
@@ -160,11 +164,11 @@ if healthy; then
   echo "· app is up (HTTP $code)"
 else
   echo "✗ app did not answer on port $PORT; recent logs:"
-  journalctl --user -u "$APP" -n 30 --no-pager || true
+  pm2 logs "$APP" --lines 30 --nostream || true
   if [ -n "$PREV" ] && [ -d "$PREV" ]; then
     echo "· switching back to $(basename "$PREV")"
     ln -sfn "$PREV" "$BASE/current"
-    systemctl --user restart "$APP"
+    start "$PREV"
   fi
   exit 1
 fi
@@ -173,7 +177,7 @@ fi
 ls -1dt "$BASE"/releases/*/ | tail -n +4 | xargs -r rm -rf
 `;
 
-step('Installing, migrating and restarting on the server');
+step('Installing, migrating and starting with pm2 on the server');
 run('ssh', [...sshArgs, host, 'bash', '-s', '--', APP, release, archiveName, port], {
 	input: remote,
 	stdio: ['pipe', 'inherit', 'inherit']
