@@ -3,6 +3,7 @@ import { db } from '$lib/server/db';
 import { stores, STORE_THEMES, type StoreTheme } from '$lib/server/db/schema';
 import { eq } from 'drizzle-orm';
 import { listCurrencies, findCurrency } from '$lib/server/currencies';
+import { updateStore } from '$lib/server/stores';
 import type { PageServerLoad, Actions } from './$types';
 
 export const load: PageServerLoad = async ({ locals }) => {
@@ -45,22 +46,18 @@ export const actions: Actions = {
 				? { primaryColor, accentColor, secondaryColor }
 				: null;
 
-		await db
-			.update(stores)
-			.set({
-				name,
-				description,
-				logoUrl,
-				faviconUrl,
-				theme,
-				customTheme,
-				currencyCode: currency.code,
-				currencySymbol: currency.symbol,
-				seoTitle,
-				seoDescription,
-				updatedAt: new Date()
-			})
-			.where(eq(stores.ownerId, locals.user!.id));
+		await updateStore({ ownerId: locals.user!.id }, {
+			name,
+			description,
+			logoUrl,
+			faviconUrl,
+			theme,
+			customTheme,
+			currencyCode: currency.code,
+			currencySymbol: currency.symbol,
+			seoTitle,
+			seoDescription
+		});
 
 		return { success: true };
 	}

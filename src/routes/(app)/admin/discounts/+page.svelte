@@ -11,10 +11,10 @@
 	let deleteForm = $state<HTMLFormElement | null>(null);
 
 	function getStatus(d: DiscountCode): { label: string; cls: string } {
-		if (!d.isActive) return { label: 'Inactive', cls: 'bg-gray-100 text-gray-600' };
+		if (!d.isActive) return { label: 'Inactive', cls: 'adm-badge--gray' };
 		if (d.expiresAt && new Date(d.expiresAt) < new Date())
-			return { label: 'Expired', cls: 'bg-red-100 text-red-700' };
-		return { label: 'Active', cls: 'bg-green-100 text-green-700' };
+			return { label: 'Expired', cls: 'adm-badge--red' };
+		return { label: 'Active', cls: 'adm-badge--green' };
 	}
 
 	function formatDate(d: Date | null | undefined): string {
@@ -23,109 +23,82 @@
 	}
 </script>
 
-<div class="max-w-[900px]">
-	<div class="flex items-center justify-between mb-6">
-		<h1 class="text-2xl font-bold text-[--color-text]">Discount Codes</h1>
-		<a
-			href="/admin/discounts/new"
-			class="btn btn-primary"
-		>
-			+ New Discount
-		</a>
+<div class="adm-page" style="max-width:1000px;">
+	<div class="adm-head">
+		<div>
+			<h1 class="adm-title">Discount codes</h1>
+			<p class="adm-sub">Codes customers can enter at checkout for money off their order.</p>
+		</div>
+		<div class="adm-actions">
+			<a href="/admin/discounts/new" class="btn btn-primary">+ New discount</a>
+		</div>
 	</div>
 
 	{#if form?.error}
-		<div class="mb-4 p-3 bg-red-50 border border-red-200 rounded-lg text-sm text-red-700">
-			{form.error}
-		</div>
+		<div class="adm-alert adm-alert--red">{form.error}</div>
 	{/if}
 
-	{#if data.discounts.length === 0}
-		<div class="border border-dashed border-[--color-border] rounded-xl p-12 text-center">
-			<p class="text-[--color-text-muted] mb-3">No discount codes yet</p>
-			<a
-				href="/admin/discounts/new"
-				class="btn btn-primary"
-			>
-				Create your first discount
-			</a>
-		</div>
-	{:else}
-		<div class="border border-[--color-border] rounded-xl overflow-x-auto bg-[--color-surface]">
-			<table class="w-full text-sm">
+	<div class="adm-table-wrap">
+		{#if data.discounts.length === 0}
+			<div class="adm-empty">
+				<span class="adm-empty-icon" aria-hidden="true">
+					<svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M20.59 13.41 13.42 20.58a2 2 0 0 1-2.83 0L2 12V2h10l8.59 8.59a2 2 0 0 1 0 2.82z" /><line x1="7" y1="7" x2="7.01" y2="7" /></svg>
+				</span>
+				<p class="adm-empty-title">No discount codes yet</p>
+				<p>Create a code to run a sale or reward loyal customers.</p>
+				<a href="/admin/discounts/new" class="btn btn-primary btn-sm">Create your first discount</a>
+			</div>
+		{:else}
+			<table class="adm-table">
 				<thead>
-					<tr class="border-b border-[--color-border] bg-[--color-surface-2]">
-						<th class="text-left px-4 py-3 font-semibold text-[--color-text]">Code</th>
-						<th class="text-left px-4 py-3 font-semibold text-[--color-text]">Type</th>
-						<th class="text-left px-4 py-3 font-semibold text-[--color-text]">Value</th>
-						<th class="text-left px-4 py-3 font-semibold text-[--color-text]">Min Order</th>
-						<th class="text-left px-4 py-3 font-semibold text-[--color-text]">Usage</th>
-						<th class="text-left px-4 py-3 font-semibold text-[--color-text]">Status</th>
-						<th class="text-left px-4 py-3 font-semibold text-[--color-text]">Expires</th>
-						<th class="text-right px-4 py-3 font-semibold text-[--color-text]">Actions</th>
+					<tr>
+						<th>Code</th>
+						<th>Discount</th>
+						<th>Min order</th>
+						<th>Used</th>
+						<th>Status</th>
+						<th>Expires</th>
+						<th class="adm-num"><span class="sr-only">Actions</span></th>
 					</tr>
 				</thead>
 				<tbody>
 					{#each data.discounts as d (d.id)}
 						{@const status = getStatus(d)}
-						<tr class="border-b border-[--color-border] last:border-0 hover:bg-[--color-surface-2] transition-colors">
-							<td class="px-4 py-3 font-mono font-semibold">{d.code}</td>
-							<td class="px-4 py-3 capitalize text-[--color-text-muted]">{d.type}</td>
-							<td class="px-4 py-3">
-								{d.type === 'percentage'
-									? `${parseFloat(d.value)}%`
-									: `${data.store.currencySymbol} ${parseFloat(d.value).toLocaleString()}`}
-							</td>
-							<td class="px-4 py-3 text-[--color-text-muted]">
-								{d.minOrderAmount ? `${data.store.currencySymbol} ${parseFloat(d.minOrderAmount).toLocaleString()}` : '—'}
-							</td>
-							<td class="px-4 py-3 text-[--color-text-muted]">
-								{d.usageCount}{d.usageLimit ? `/${d.usageLimit}` : ''}
-							</td>
-							<td class="px-4 py-3">
-								<span class="inline-flex px-2 py-0.5 rounded-full text-xs font-medium {status.cls}">
-									{status.label}
+						<tr>
+							<td><span class="adm-mono adm-strong">{d.code}</span></td>
+							<td>
+								<span class="adm-strong">
+									{d.type === 'percentage'
+										? `${parseFloat(d.value)}% off`
+										: `${data.store.currencySymbol} ${parseFloat(d.value).toLocaleString()} off`}
 								</span>
 							</td>
-							<td class="px-4 py-3 text-[--color-text-muted]">{formatDate(d.expiresAt)}</td>
-							<td class="px-4 py-3">
-								<div class="flex items-center justify-end gap-2">
+							<td class="adm-muted">
+								{d.minOrderAmount ? `${data.store.currencySymbol} ${parseFloat(d.minOrderAmount).toLocaleString()}` : '—'}
+							</td>
+							<td class="adm-muted">{d.usageCount}{d.usageLimit ? ` / ${d.usageLimit}` : ''}</td>
+							<td><span class="adm-badge {status.cls}">{status.label}</span></td>
+							<td class="adm-muted">{formatDate(d.expiresAt)}</td>
+							<td>
+								<div class="adm-row-actions">
 									<!-- Toggle active -->
 									<form method="POST" action="?/toggleDiscount" use:enhance>
 										<input type="hidden" name="id" value={d.id} />
 										<input type="hidden" name="isActive" value={String(d.isActive)} />
-										<button
-											type="submit"
-											class="btn btn-sm {d.isActive ? 'btn-danger' : 'btn-success'}"
-											title="{d.isActive ? 'Deactivate' : 'Activate'}"
-										>
+										<button type="submit" class="btn btn-secondary btn-sm" title={d.isActive ? 'Deactivate' : 'Activate'}>
 											{d.isActive ? 'Deactivate' : 'Activate'}
 										</button>
 									</form>
-
-									<a
-										href="/admin/discounts/{d.id}"
-										class="btn btn-secondary btn-sm"
-									>
-										Edit
-									</a>
-
-									<!-- Delete -->
-									<button
-										type="button"
-										class="btn btn-delete btn-sm"
-										onclick={() => (deleteTarget = d)}
-									>
-										Delete
-									</button>
+									<a href="/admin/discounts/{d.id}" class="btn btn-secondary btn-sm">Edit</a>
+									<button type="button" class="btn btn-delete btn-sm" onclick={() => (deleteTarget = d)}>Delete</button>
 								</div>
 							</td>
 						</tr>
 					{/each}
 				</tbody>
 			</table>
-		</div>
-	{/if}
+		{/if}
+	</div>
 </div>
 
 <!-- One shared form does the actual delete once the dialog is confirmed -->

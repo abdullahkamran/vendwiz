@@ -4,21 +4,34 @@
 
 	let { data } = $props();
 
-	let currentPassword = $state('');
-	let newPassword = $state('');
-	let confirmPassword = $state('');
+	type PwKey = 'current' | 'newPw' | 'confirm';
+
+	let pw = $state<Record<PwKey, string>>({ current: '', newPw: '', confirm: '' });
 	let error = $state('');
 	let success = $state('');
 	let loading = $state(false);
 
 	// Per-field password visibility toggles
-	let show = $state({ current: false, newPw: false, confirm: false });
+	let show = $state<Record<PwKey, boolean>>({ current: false, newPw: false, confirm: false });
+
+	// Live hints under the new / confirm fields, shown once the user has typed something
+	let tooShort = $derived(pw.newPw.length > 0 && pw.newPw.length < 8);
+	let mismatch = $derived(pw.confirm.length > 0 && pw.confirm !== pw.newPw);
+
+	let initials = $derived(
+		(data.user?.name ?? data.user?.email ?? '?')
+			.split(/\s+/)
+			.filter(Boolean)
+			.slice(0, 2)
+			.map((part: string) => part[0]!.toUpperCase())
+			.join('')
+	);
 
 	// Bank details are edited in Settings → Payments; this page only summarises them
 	let bankOn = $derived(hasBankDetails(data.store ?? {}));
 	/** "•••• 4567": enough to recognise the account without printing the whole number */
 	function maskedAccount(value: string | null | undefined) {
-		const digits = (value ?? '').replace(/s/g, '');
+		const digits = (value ?? '').replace(/\s/g, '');
 		return digits.length > 4 ? `•••• ${digits.slice(-4)}` : digits;
 	}
 
@@ -27,13 +40,14 @@
 		error = '';
 		success = '';
 
-		if (newPassword.length < 8) { error = 'New password must be at least 8 characters'; return; }
-		if (newPassword !== confirmPassword) { error = 'Passwords do not match'; return; }
+		if (!pw.current) { error = 'Enter your current password'; return; }
+		if (pw.newPw.length < 8) { error = 'New password must be at least 8 characters'; return; }
+		if (pw.newPw !== pw.confirm) { error = 'Passwords do not match'; return; }
 
 		loading = true;
 		const result = await authClient.changePassword({
-			currentPassword,
-			newPassword,
+			currentPassword: pw.current,
+			newPassword: pw.newPw,
 			revokeOtherSessions: false
 		});
 		loading = false;
@@ -42,9 +56,7 @@
 			error = result.error.message ?? 'Failed to change password';
 		} else {
 			success = 'Password changed successfully';
-			currentPassword = '';
-			newPassword = '';
-			confirmPassword = '';
+			pw = { current: '', newPw: '', confirm: '' };
 		}
 	}
 </script>
@@ -53,170 +65,237 @@
 	<title>Account — VendWiz</title>
 </svelte:head>
 
-<div class="max-w-lg">
-	<h1 class="text-xl font-semibold text-[var(--color-text)] mb-6">Account</h1>
+{#snippet passwordField(key: PwKey, id: string, label: string, autocomplete: AutoFill, hint: string, invalid: boolean)}
+	<div class="acct-field">
+		<label for={id} class="adm-label">{label}</label>
+		<div class="acct-pw">
+			<input
+				{id}
+				type={show[key] ? 'text' : 'password'}
+				bind:value={pw[key]}
+				{autocomplete}
+				placeholder="••••••••"
+				required
+				aria-invalid={invalid}
+				aria-describedby={hint ? `${id}-hint` : undefined}
+				class:acct-invalid={invalid}
+			/>
+			<button
+				type="button"
+				aria-label={show[key] ? 'Hide password' : 'Show password'}
+				aria-pressed={show[key]}
+				onclick={() => (show[key] = !show[key])}
+			>
+				{#if show[key]}
+					<svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+						<path d="M17.94 17.94A10.07 10.07 0 0 1 12 20c-7 0-11-8-11-8a18.45 18.45 0 0 1 5.06-5.94M9.9 4.24A9.12 9.12 0 0 1 12 4c7 0 11 8 11 8a18.5 18.5 0 0 1-2.16 3.19m-6.72-1.07a3 3 0 1 1-4.24-4.24" />
+						<line x1="1" y1="1" x2="23" y2="23" />
+					</svg>
+				{:else}
+					<svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+						<path d="M1 12s4-8 11-8 11 8 11 8-4 8-11 8-11-8-11-8z" />
+						<circle cx="12" cy="12" r="3" />
+					</svg>
+				{/if}
+			</button>
+		</div>
+		{#if hint}
+			<p id="{id}-hint" class="acct-hint" class:acct-hint--bad={invalid}>{hint}</p>
+		{/if}
+	</div>
+{/snippet}
 
-	<!-- User info -->
-	<div class="bg-white rounded-xl border border-[var(--color-border)] p-6 mb-6">
-		<h2 class="text-sm font-semibold text-[var(--color-text)] mb-3">Profile</h2>
-		<div class="flex flex-col gap-1 text-sm text-[var(--color-text-muted)]">
-			<span><span class="font-medium text-[var(--color-text)]">Name:</span> {data.user?.name}</span>
-			<span><span class="font-medium text-[var(--color-text)]">Email:</span> {data.user?.email}</span>
+<div class="adm-page adm-page--narrow">
+	<div class="adm-head">
+		<div>
+			<h1 class="adm-title">Account</h1>
+			<p class="adm-sub">Your login details, password and where customers' bank transfers go.</p>
 		</div>
 	</div>
+
+	<!-- Profile -->
+	<section class="adm-card">
+		<div class="adm-card-body acct-profile">
+			<span class="acct-avatar" aria-hidden="true">{initials}</span>
+			<div class="acct-profile-text">
+				<p class="acct-name">{data.user?.name ?? 'Store owner'}</p>
+				<p class="adm-muted acct-email">{data.user?.email}</p>
+			</div>
+		</div>
+	</section>
 
 	<!-- Store payment details: a summary with a link to where they are edited -->
-	<div class="bg-white rounded-xl border border-[var(--color-border)] p-6 mb-6">
-		<div class="flex items-start justify-between gap-4">
-			<div>
-				<h2 class="text-sm font-semibold text-[var(--color-text)] mb-3">Bank details</h2>
+	<section class="adm-card">
+		<div class="adm-card-head">
+			<div class="acct-head-left">
+				<h2 class="adm-card-title">Bank details</h2>
 				{#if bankOn}
-					<div class="flex flex-col gap-1 text-sm text-[var(--color-text-muted)]">
-						<span><span class="font-medium text-[var(--color-text)]">Bank:</span> {data.store.bankName}</span>
-						<span><span class="font-medium text-[var(--color-text)]">Account title:</span> {data.store.bankAccountTitle}</span>
-						<span><span class="font-medium text-[var(--color-text)]">Account number:</span> {maskedAccount(data.store.bankAccountNumber)}</span>
-					</div>
-					<p class="text-xs text-[var(--color-text-muted)] mt-3">Customers can pay by bank transfer at checkout.</p>
+					<span class="adm-badge adm-badge--green">Bank transfer on</span>
 				{:else}
-					<p class="text-sm text-[var(--color-text-muted)]">
-						Not set up yet. Customers can only pay cash on delivery.
-					</p>
+					<span class="adm-badge adm-badge--gray">Not set up</span>
 				{/if}
 			</div>
-			<a href="/admin/settings/payments" class="btn btn-sm flex-shrink-0 {bankOn ? 'btn-secondary' : 'btn-primary'}">
-				{bankOn ? 'Edit bank details' : 'Add bank details'}
+			<a href="/admin/settings/payments" class="btn btn-sm {bankOn ? 'btn-secondary' : 'btn-primary'}">
+				{bankOn ? 'Edit' : 'Add bank details'}
 			</a>
 		</div>
-	</div>
+		<div class="adm-card-body">
+			{#if bankOn}
+				<dl class="adm-dl adm-dl--2">
+					<div>
+						<dt>Bank</dt>
+						<dd>{data.store.bankName}</dd>
+					</div>
+					<div>
+						<dt>Account title</dt>
+						<dd>{data.store.bankAccountTitle}</dd>
+					</div>
+					<div class="adm-span-2">
+						<dt>Account number</dt>
+						<dd class="adm-mono">{maskedAccount(data.store.bankAccountNumber)}</dd>
+					</div>
+				</dl>
+				<p class="adm-small acct-note">Customers can pay by bank transfer at checkout.</p>
+			{:else}
+				<p class="adm-muted acct-empty">
+					Customers can only pay cash on delivery. Add your bank account to let them pay by transfer at checkout.
+				</p>
+			{/if}
+		</div>
+	</section>
 
 	<!-- Change password -->
-	<div class="bg-white rounded-xl border border-[var(--color-border)] p-6">
-		<h2 class="text-sm font-semibold text-[var(--color-text)] mb-4">Change password</h2>
-
-		<form onsubmit={handleChangePassword} novalidate class="flex flex-col gap-4">
+	<section class="adm-card">
+		<div class="adm-card-head">
+			<h2 class="adm-card-title">Change password</h2>
+		</div>
+		<form onsubmit={handleChangePassword} novalidate class="adm-card-body acct-form">
 			{#if error}
-				<div class="rounded-lg bg-red-50 border border-red-200 px-4 py-3 text-sm text-red-700">
-					{error}
-				</div>
+				<div class="adm-alert adm-alert--red" role="alert">{error}</div>
 			{/if}
 			{#if success}
-				<div class="rounded-lg bg-green-50 border border-green-200 px-4 py-3 text-sm text-green-700">
-					{success}
-				</div>
+				<div class="adm-alert adm-alert--green" role="status">{success}</div>
 			{/if}
 
-			<div class="flex flex-col gap-1.5">
-				<label for="current-password" class="text-sm font-medium text-[var(--color-text)]">Current password</label>
-				<div class="relative">
-					<input
-						id="current-password"
-						type={show.current ? 'text' : 'password'}
-						value={currentPassword}
-						oninput={(e) => (currentPassword = (e.target as HTMLInputElement).value)}
-						autocomplete="current-password"
-						placeholder="••••••••"
-						required
-						class="w-full border border-[var(--color-border)] rounded-lg px-4 py-2.5 pr-10 text-sm focus:outline-none focus:ring-2 focus:ring-[var(--color-accent)]/40 focus:border-[var(--color-accent)]"
-					/>
-					<button
-						type="button"
-						aria-label={show.current ? 'Hide password' : 'Show password'}
-						aria-pressed={show.current}
-						onclick={() => (show.current = !show.current)}
-						class="absolute right-2.5 top-1/2 -translate-y-1/2 text-[var(--color-text-muted)] hover:text-[var(--color-text)] transition-colors"
-					>
-						{#if show.current}
-							<svg xmlns="http://www.w3.org/2000/svg" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
-								<path d="M17.94 17.94A10.07 10.07 0 0 1 12 20c-7 0-11-8-11-8a18.45 18.45 0 0 1 5.06-5.94M9.9 4.24A9.12 9.12 0 0 1 12 4c7 0 11 8 11 8a18.5 18.5 0 0 1-2.16 3.19m-6.72-1.07a3 3 0 1 1-4.24-4.24"/>
-								<line x1="1" y1="1" x2="23" y2="23"/>
-							</svg>
-						{:else}
-							<svg xmlns="http://www.w3.org/2000/svg" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
-								<path d="M1 12s4-8 11-8 11 8 11 8-4 8-11 8-11-8-11-8z"/>
-								<circle cx="12" cy="12" r="3"/>
-							</svg>
-						{/if}
-					</button>
-				</div>
+			{@render passwordField('current', 'current-password', 'Current password', 'current-password', '', false)}
+
+			<div class="acct-row">
+				{@render passwordField('newPw', 'new-password', 'New password', 'new-password', 'At least 8 characters.', tooShort)}
+				{@render passwordField('confirm', 'confirm-password', 'Confirm new password', 'new-password', mismatch ? 'Passwords do not match.' : '', mismatch)}
 			</div>
 
-			<div class="flex flex-col gap-1.5">
-				<label for="new-password" class="text-sm font-medium text-[var(--color-text)]">New password</label>
-				<div class="relative">
-					<input
-						id="new-password"
-						type={show.newPw ? 'text' : 'password'}
-						value={newPassword}
-						oninput={(e) => (newPassword = (e.target as HTMLInputElement).value)}
-						autocomplete="new-password"
-						placeholder="••••••••"
-						required
-						class="w-full border border-[var(--color-border)] rounded-lg px-4 py-2.5 pr-10 text-sm focus:outline-none focus:ring-2 focus:ring-[var(--color-accent)]/40 focus:border-[var(--color-accent)]"
-					/>
-					<button
-						type="button"
-						aria-label={show.newPw ? 'Hide password' : 'Show password'}
-						aria-pressed={show.newPw}
-						onclick={() => (show.newPw = !show.newPw)}
-						class="absolute right-2.5 top-1/2 -translate-y-1/2 text-[var(--color-text-muted)] hover:text-[var(--color-text)] transition-colors"
-					>
-						{#if show.newPw}
-							<svg xmlns="http://www.w3.org/2000/svg" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
-								<path d="M17.94 17.94A10.07 10.07 0 0 1 12 20c-7 0-11-8-11-8a18.45 18.45 0 0 1 5.06-5.94M9.9 4.24A9.12 9.12 0 0 1 12 4c7 0 11 8 11 8a18.5 18.5 0 0 1-2.16 3.19m-6.72-1.07a3 3 0 1 1-4.24-4.24"/>
-								<line x1="1" y1="1" x2="23" y2="23"/>
-							</svg>
-						{:else}
-							<svg xmlns="http://www.w3.org/2000/svg" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
-								<path d="M1 12s4-8 11-8 11 8 11 8-4 8-11 8-11-8-11-8z"/>
-								<circle cx="12" cy="12" r="3"/>
-							</svg>
-						{/if}
-					</button>
-				</div>
+			<div class="acct-actions">
+				<button type="submit" disabled={loading} class="btn btn-primary">
+					{loading ? 'Saving…' : 'Update password'}
+				</button>
 			</div>
-
-			<div class="flex flex-col gap-1.5">
-				<label for="confirm-password" class="text-sm font-medium text-[var(--color-text)]">Confirm new password</label>
-				<div class="relative">
-					<input
-						id="confirm-password"
-						type={show.confirm ? 'text' : 'password'}
-						value={confirmPassword}
-						oninput={(e) => (confirmPassword = (e.target as HTMLInputElement).value)}
-						autocomplete="new-password"
-						placeholder="••••••••"
-						required
-						class="w-full border border-[var(--color-border)] rounded-lg px-4 py-2.5 pr-10 text-sm focus:outline-none focus:ring-2 focus:ring-[var(--color-accent)]/40 focus:border-[var(--color-accent)]"
-					/>
-					<button
-						type="button"
-						aria-label={show.confirm ? 'Hide password' : 'Show password'}
-						aria-pressed={show.confirm}
-						onclick={() => (show.confirm = !show.confirm)}
-						class="absolute right-2.5 top-1/2 -translate-y-1/2 text-[var(--color-text-muted)] hover:text-[var(--color-text)] transition-colors"
-					>
-						{#if show.confirm}
-							<svg xmlns="http://www.w3.org/2000/svg" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
-								<path d="M17.94 17.94A10.07 10.07 0 0 1 12 20c-7 0-11-8-11-8a18.45 18.45 0 0 1 5.06-5.94M9.9 4.24A9.12 9.12 0 0 1 12 4c7 0 11 8 11 8a18.5 18.5 0 0 1-2.16 3.19m-6.72-1.07a3 3 0 1 1-4.24-4.24"/>
-								<line x1="1" y1="1" x2="23" y2="23"/>
-							</svg>
-						{:else}
-							<svg xmlns="http://www.w3.org/2000/svg" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
-								<path d="M1 12s4-8 11-8 11 8 11 8-4 8-11 8-11-8-11-8z"/>
-								<circle cx="12" cy="12" r="3"/>
-							</svg>
-						{/if}
-					</button>
-				</div>
-			</div>
-
-			<button
-				type="submit"
-				disabled={loading}
-				class="btn btn-primary w-full"
-			>
-				{loading ? 'Saving…' : 'Change password'}
-			</button>
 		</form>
-	</div>
+	</section>
 </div>
+
+<style>
+	.acct-profile {
+		display: flex;
+		align-items: center;
+		gap: 1rem;
+	}
+	.acct-avatar {
+		width: 56px;
+		height: 56px;
+		flex-shrink: 0;
+		display: flex;
+		align-items: center;
+		justify-content: center;
+		border-radius: 50%;
+		background: var(--color-accent);
+		color: #ffffff;
+		font-size: 1.125rem;
+		font-weight: 700;
+		letter-spacing: 0.02em;
+	}
+	.acct-profile-text { min-width: 0; }
+	.acct-name {
+		margin: 0;
+		font-size: 1.0625rem;
+		font-weight: 600;
+		color: var(--color-text);
+	}
+	.acct-email {
+		margin: 0.15rem 0 0;
+		font-size: 0.875rem;
+		overflow-wrap: anywhere;
+	}
+
+	.acct-head-left {
+		display: flex;
+		flex-wrap: wrap;
+		align-items: center;
+		gap: 0.6rem;
+	}
+	.acct-note { margin: 1rem 0 0; }
+	.acct-empty { margin: 0; font-size: 0.875rem; line-height: 1.5; }
+
+	.acct-form {
+		display: flex;
+		flex-direction: column;
+		gap: 1.1rem;
+	}
+	.acct-row {
+		display: grid;
+		grid-template-columns: repeat(2, minmax(0, 1fr));
+		gap: 1.1rem;
+	}
+	.acct-field {
+		display: flex;
+		flex-direction: column;
+		gap: 0.35rem;
+	}
+	.acct-pw { position: relative; }
+	.acct-pw input {
+		width: 100%;
+		height: 40px;
+		padding: 0 2.5rem 0 0.875rem;
+		border: 1px solid var(--color-border);
+		border-radius: 8px;
+		font-size: 0.875rem;
+		background: #ffffff;
+		transition: border-color 0.15s, box-shadow 0.15s;
+	}
+	.acct-pw input:focus {
+		outline: none;
+		border-color: var(--color-accent);
+		box-shadow: 0 0 0 3px color-mix(in srgb, var(--color-accent) 20%, transparent);
+	}
+	.acct-pw input.acct-invalid { border-color: #f87171; }
+	.acct-pw input.acct-invalid:focus { box-shadow: 0 0 0 3px rgba(248, 113, 113, 0.2); }
+	.acct-pw button {
+		position: absolute;
+		right: 0.5rem;
+		top: 50%;
+		transform: translateY(-50%);
+		display: flex;
+		padding: 0.25rem;
+		border: none;
+		background: none;
+		color: var(--color-text-muted);
+		cursor: pointer;
+		transition: color 0.15s;
+	}
+	.acct-pw button:hover { color: var(--color-text); }
+	.acct-hint {
+		margin: 0;
+		font-size: 0.75rem;
+		color: var(--color-text-muted);
+	}
+	.acct-hint--bad { color: #b91c1c; }
+	.acct-actions {
+		display: flex;
+		justify-content: flex-end;
+		padding-top: 0.25rem;
+	}
+
+	@media (max-width: 640px) {
+		.acct-row { grid-template-columns: minmax(0, 1fr); }
+		.acct-actions .btn { width: 100%; }
+	}
+</style>

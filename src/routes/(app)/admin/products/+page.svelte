@@ -117,129 +117,151 @@
   }
 
   function stockBadgeClass(qty: number, threshold: number): string {
-    if (qty === 0) return 'badge-red';
-    if (qty <= threshold) return 'badge-yellow';
-    return 'badge-green';
+    if (qty === 0) return 'adm-badge--red';
+    if (qty <= threshold) return 'adm-badge--amber';
+    return 'adm-badge--green';
   }
 
   function stockBadgeLabel(qty: number, threshold: number): string {
     if (qty === 0) return 'Out of Stock';
-    if (qty <= threshold) return `Low (${qty})`;
-    return String(qty);
+    if (qty <= threshold) return `Low · ${qty} left`;
+    return `${qty} in stock`;
   }
 
 </script>
 
-<div class="page">
-  <div class="page-header">
-    <h1>Products</h1>
-    <a href="/admin/products/new" class="btn-primary">+ New Product</a>
+<div class="adm-page">
+  <div class="adm-head">
+    <div>
+      <h1 class="adm-title">Products</h1>
+      <p class="adm-sub">Add, edit and track stock for everything you sell.</p>
+    </div>
+    <div class="adm-actions">
+      <a href="/admin/products/new" class="btn btn-primary">+ New product</a>
+    </div>
   </div>
 
-  <!-- Low stock banners -->
+  <!-- Low stock notices -->
   {#if outOfStockCount > 0}
-    <div class="alert alert-red">
-      {outOfStockCount} product{outOfStockCount > 1 ? 's' : ''} out of stock
+    <div class="adm-alert adm-alert--red">
+      <strong>{outOfStockCount} product{outOfStockCount > 1 ? 's are' : ' is'} out of stock.</strong>
+      Customers can't buy {outOfStockCount > 1 ? 'them' : 'it'} until you restock.
     </div>
   {/if}
   {#if lowStockCount > 0}
-    <div class="alert alert-yellow">
-      {lowStockCount} product{lowStockCount > 1 ? 's' : ''} running low on stock
+    <div class="adm-alert adm-alert--amber">
+      <strong>{lowStockCount} product{lowStockCount > 1 ? 's are' : ' is'} running low on stock.</strong>
     </div>
   {/if}
 
   <!-- Filters -->
-  <div class="filters">
-    <input
-      type="search"
-      placeholder="Search products…"
-      value={search}
-      oninput={handleSearch}
-      class="search-input"
-    />
-    <select bind:value={filterCategory} onchange={handleFilter}>
-      <option value="">All Categories</option>
-      {#each categories as cat}
-        <option value={cat.id}>{cat.name}</option>
-      {/each}
-    </select>
-    <select bind:value={filterStatus} onchange={handleFilter}>
-      <option value="">All Status</option>
-      <option value="active">Active</option>
-      <option value="inactive">Inactive</option>
-    </select>
+  <div class="adm-toolbar">
+    <div class="adm-field adm-search">
+      <label for="product-search">Search</label>
+      <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true">
+        <circle cx="11" cy="11" r="7" /><line x1="20" y1="20" x2="16.65" y2="16.65" />
+      </svg>
+      <input id="product-search" type="search" placeholder="Search products…" value={search} oninput={handleSearch} />
+    </div>
+    <div class="adm-field">
+      <label for="product-category">Category</label>
+      <select id="product-category" bind:value={filterCategory} onchange={handleFilter}>
+        <option value="">All categories</option>
+        {#each categories as cat}
+          <option value={cat.id}>{cat.name}</option>
+        {/each}
+      </select>
+    </div>
+    <div class="adm-field">
+      <label for="product-status">Status</label>
+      <select id="product-status" bind:value={filterStatus} onchange={handleFilter}>
+        <option value="">All</option>
+        <option value="active">Published</option>
+        <option value="inactive">Draft</option>
+      </select>
+    </div>
   </div>
 
-  {#if loading}
-    <div class="loading">Loading…</div>
-  {:else if products.length === 0}
-    <div class="empty-state">No products found.</div>
-  {:else}
-    <div class="table-container">
-      <table>
+  <div class="adm-table-wrap">
+    {#if loading}
+      <div class="adm-empty">Loading…</div>
+    {:else if products.length === 0}
+      <div class="adm-empty">
+        <span class="adm-empty-icon" aria-hidden="true">
+          <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M21 16V8a2 2 0 0 0-1-1.73l-7-4a2 2 0 0 0-2 0l-7 4A2 2 0 0 0 3 8v8a2 2 0 0 0 1 1.73l7 4a2 2 0 0 0 2 0l7-4A2 2 0 0 0 21 16z" /><polyline points="3.27 6.96 12 12.01 20.73 6.96" /><line x1="12" y1="22.08" x2="12" y2="12" /></svg>
+        </span>
+        <p class="adm-empty-title">No products found</p>
+        <p>Try a different search or filter, or add a new product.</p>
+      </div>
+    {:else}
+      <table class="adm-table">
         <thead>
           <tr>
-            <th>Image</th>
-            <th>Title</th>
+            <th>Product</th>
             <th>Category</th>
-            <th>Price</th>
+            <th class="adm-num">Price</th>
             <th>Stock</th>
             <th>Status</th>
-            <th>Actions</th>
+            <th class="adm-num"><span class="sr-only">Actions</span></th>
           </tr>
         </thead>
         <tbody>
           {#each products as product}
             <tr>
-              <td class="img-cell">
-                {#if product.primaryImage}
-                  <img src={mediaUrl(product.primaryImage)} alt={product.title} class="thumb" />
-                {:else}
-                  <div class="thumb-placeholder">No img</div>
-                {/if}
-              </td>
               <td>
-                <a href="/admin/products/{product.id}" class="product-link">{product.title}</a>
-                <div class="slug-hint">{product.slug}</div>
+                <div class="flex items-center gap-3">
+                  {#if product.primaryImage}
+                    <img src={mediaUrl(product.primaryImage)} alt={product.title} class="adm-thumb" />
+                  {:else}
+                    <span class="adm-thumb adm-thumb--empty">No image</span>
+                  {/if}
+                  <div class="min-w-0">
+                    <a href="/admin/products/{product.id}" class="adm-link">{product.title}</a>
+                    <div class="adm-small adm-mono truncate">{product.slug}</div>
+                  </div>
+                </div>
               </td>
-              <td>{getCategoryName(product.categoryId)}</td>
-              <td>
+              <td class="adm-muted">{getCategoryName(product.categoryId)}</td>
+              <td class="adm-num">
                 {#if product.salePrice}
-                  <strong>{currencySymbol} {Number(product.salePrice).toFixed(2)}</strong>
-                  <s style="opacity:0.6; margin-left:4px;">{currencySymbol} {Number(product.basePrice).toFixed(2)}</s>
-                  <span class="badge badge-green" style="margin-left:4px;">Sale</span>
+                  <div class="adm-strong">{currencySymbol} {Number(product.salePrice).toFixed(2)}</div>
+                  <div class="adm-small"><s>{currencySymbol} {Number(product.basePrice).toFixed(2)}</s> · on sale</div>
                 {:else}
-                  {currencySymbol} {Number(product.basePrice).toFixed(2)}
+                  <span class="adm-strong">{currencySymbol} {Number(product.basePrice).toFixed(2)}</span>
                 {/if}
               </td>
               <td>
-                <span class="badge {stockBadgeClass(product.stockQty, product.lowStockThreshold)}">
+                <span class="adm-badge {stockBadgeClass(product.stockQty, product.lowStockThreshold)}">
                   {stockBadgeLabel(product.stockQty, product.lowStockThreshold)}
                 </span>
               </td>
               <td>
-                <span class="badge {product.isPublished ? 'badge-green' : 'badge-gray'}">
+                <span class="adm-badge {product.isPublished ? 'adm-badge--green' : 'adm-badge--gray'}">
                   {product.isPublished ? 'Published' : 'Draft'}
                 </span>
               </td>
-              <td class="actions-cell">
-                <a href="/admin/products/{product.id}" class="btn-edit btn-sm">Edit</a>
-                <button class="btn-delete btn-sm" onclick={() => (deleteTarget = product)}>Delete</button>
+              <td>
+                <div class="adm-row-actions">
+                  <a href="/admin/products/{product.id}" class="btn btn-secondary btn-sm">Edit</a>
+                  <button class="btn btn-delete btn-sm" onclick={() => (deleteTarget = product)}>Delete</button>
+                </div>
               </td>
             </tr>
           {/each}
         </tbody>
       </table>
-    </div>
+    {/if}
+  </div>
 
-    <!-- Pagination -->
-    {#if pages > 1}
-      <div class="pagination">
-        <button class="btn btn-secondary btn-sm" onclick={prevPage} disabled={page <= 1}>← Prev</button>
-        <span>Page {page} of {pages}</span>
+  <!-- Pagination -->
+  {#if !loading && pages > 1}
+    <div class="adm-pager">
+      <span>Page {page} of {pages}</span>
+      <div class="adm-pager-btns">
+        <button class="btn btn-secondary btn-sm" onclick={prevPage} disabled={page <= 1}>← Previous</button>
         <button class="btn btn-secondary btn-sm" onclick={nextPage} disabled={page >= pages}>Next →</button>
       </div>
-    {/if}
+    </div>
   {/if}
 </div>
 
@@ -265,300 +287,6 @@
 {/if}
 
 <style>
-  .page {
-    display: flex;
-    flex-direction: column;
-    gap: 1.25rem;
-    max-width: 1100px;
-  }
-
-  .page-header {
-    display: flex;
-    align-items: center;
-    justify-content: space-between;
-  }
-
-  h1 {
-    font-size: 1.5rem;
-    font-weight: 700;
-  }
-
-  .alert {
-    padding: 0.75rem 1rem;
-    border-radius: 6px;
-    font-size: 0.875rem;
-    font-weight: 500;
-  }
-
-  .alert-red {
-    background: #ffe0e0;
-    color: #990000;
-    border: 1px solid #ffb3b3;
-  }
-
-  .alert-yellow {
-    background: #fff8e1;
-    color: #7a5800;
-    border: 1px solid #ffe082;
-  }
-
-  .filters {
-    display: flex;
-    gap: 0.75rem;
-    flex-wrap: wrap;
-  }
-
-  .search-input {
-    flex: 1;
-    min-width: 200px;
-    padding: 0.5rem 0.75rem;
-    border: 1px solid #e0e0e0;
-    border-radius: 6px;
-    font-size: 0.875rem;
-  }
-
-  .filters select {
-    padding: 0.5rem 0.75rem;
-    border: 1px solid #e0e0e0;
-    border-radius: 6px;
-    font-size: 0.875rem;
-    background: #fff;
-  }
-
-  .table-container {
-    background: #fff;
-    border: 1px solid #e5e5e5;
-    border-radius: 8px;
-    overflow-x: auto;
-    -webkit-overflow-scrolling: touch;
-  }
-
-  table {
-    width: 100%;
-    border-collapse: collapse;
-    font-size: 0.875rem;
-  }
-
-  th {
-    text-align: left;
-    padding: 0.75rem 1rem;
-    background: var(--color-surface);
-    border-bottom: 1px solid #e5e5e5;
-    font-weight: 600;
-    font-size: 0.78rem;
-    text-transform: uppercase;
-    letter-spacing: 0.04em;
-    color: var(--color-secondary);
-  }
-
-  td {
-    padding: 0.65rem 1rem;
-    border-bottom: 1px solid #f0f0f0;
-    vertical-align: middle;
-  }
-
-  tr:last-child td {
-    border-bottom: none;
-  }
-
-  tr:hover td {
-    background: #fafafa;
-  }
-
-  .img-cell {
-    width: 64px;
-    padding: 0.5rem;
-  }
-
-  .thumb {
-    width: 48px;
-    height: 48px;
-    object-fit: cover;
-    border-radius: 6px;
-    border: 1px solid #e5e5e5;
-  }
-
-  .thumb-placeholder {
-    width: 48px;
-    height: 48px;
-    background: #f0f0f0;
-    border-radius: 6px;
-    display: flex;
-    align-items: center;
-    justify-content: center;
-    font-size: 0.65rem;
-    color: #999;
-  }
-
-  .product-link {
-    font-weight: 600;
-    color: var(--color-text);
-    text-decoration: none;
-    display: block;
-  }
-
-  .product-link:hover {
-    color: var(--color-accent);
-  }
-
-  .slug-hint {
-    font-size: 0.75rem;
-    color: var(--color-secondary);
-    font-family: monospace;
-  }
-
-  /* Badges */
-  .badge {
-    display: inline-block;
-    padding: 2px 8px;
-    border-radius: 12px;
-    font-size: 0.75rem;
-    font-weight: 600;
-  }
-
-  .badge-green {
-    background: #e6f4ea;
-    color: #137333;
-  }
-
-  .badge-yellow {
-    background: #fff8e1;
-    color: #7a5800;
-  }
-
-  .badge-red {
-    background: #ffe0e0;
-    color: #990000;
-  }
-
-  .badge-gray {
-    background: #f0f0f0;
-    color: #666;
-  }
-
-  .actions-cell {
-    display: flex;
-    gap: 0.5rem;
-  }
-
-  .btn-primary {
-    background: var(--color-text);
-    color: #fff;
-    border: none;
-    padding: 0.5rem 1rem;
-    border-radius: 6px;
-    font-size: 0.875rem;
-    font-weight: 600;
-    cursor: pointer;
-    text-decoration: none;
-    display: inline-block;
-  }
-
-  .btn-primary:hover {
-    opacity: 0.85;
-  }
-
-  .btn-secondary {
-    background: #fff;
-    color: var(--color-text);
-    border: 1px solid #e0e0e0;
-    padding: 0.5rem 1rem;
-    border-radius: 6px;
-    font-size: 0.875rem;
-    cursor: pointer;
-  }
-
-  .btn-secondary:hover {
-    background: var(--color-surface);
-  }
-
-  .btn-edit {
-    background: none;
-    border: 1px solid #e0e0e0;
-    padding: 0.3rem 0.6rem;
-    border-radius: 5px;
-    font-size: 0.8rem;
-    cursor: pointer;
-    color: var(--color-text);
-    text-decoration: none;
-    display: inline-block;
-  }
-
-  .btn-edit:hover {
-    background: var(--color-surface);
-  }
-
-  .btn-delete {
-    background: none;
-    border: 1px solid #ffd0d0;
-    padding: 0.3rem 0.6rem;
-    border-radius: 5px;
-    font-size: 0.8rem;
-    cursor: pointer;
-    color: #cc3333;
-  }
-
-  .btn-delete:hover {
-    background: #ffe0e0;
-  }
-
-  .btn-danger {
-    background: #cc3333;
-    color: #fff;
-    border: none;
-    padding: 0.5rem 1rem;
-    border-radius: 6px;
-    font-size: 0.875rem;
-    font-weight: 600;
-    cursor: pointer;
-  }
-
-  .btn-danger:hover {
-    background: #aa2222;
-  }
-
-  .loading {
-    padding: 2rem;
-    text-align: center;
-    color: var(--color-secondary);
-  }
-
-  .empty-state {
-    padding: 2rem;
-    text-align: center;
-    color: var(--color-secondary);
-    background: #fff;
-    border: 1px solid #e5e5e5;
-    border-radius: 8px;
-  }
-
-  .pagination {
-    display: flex;
-    align-items: center;
-    gap: 1rem;
-    justify-content: center;
-    padding: 1rem;
-  }
-
-  .pagination button {
-    background: #fff;
-    border: 1px solid #e0e0e0;
-    padding: 0.4rem 0.8rem;
-    border-radius: 6px;
-    cursor: pointer;
-    font-size: 0.875rem;
-  }
-
-  .pagination button:disabled {
-    opacity: 0.4;
-    cursor: default;
-  }
-
-  .pagination span {
-    font-size: 0.875rem;
-    color: var(--color-secondary);
-  }
-
   /* Modal */
   .modal-backdrop {
     position: fixed;

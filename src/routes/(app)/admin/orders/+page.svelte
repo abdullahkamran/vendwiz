@@ -1,21 +1,14 @@
 <script lang="ts">
 	import type { PageData } from './$types';
+	import { orderStatusBadge, titleCase } from '$lib/adminUi';
 
 	let { data }: { data: PageData } = $props();
 
 	const STATUSES = ['all', 'pending', 'processing', 'dispatched', 'completed', 'cancelled'];
 
-	const STATUS_COLORS: Record<string, string> = {
-		pending: 'bg-amber-100 text-amber-800',
-		processing: 'bg-blue-100 text-blue-800',
-		dispatched: 'bg-indigo-100 text-indigo-800',
-		completed: 'bg-green-100 text-green-800',
-		cancelled: 'bg-red-100 text-red-800'
-	};
-
-	function statusColor(status: string) {
-		return STATUS_COLORS[status] ?? 'bg-gray-100 text-gray-800';
-	}
+	let currentStatus = $derived(data.filters.status || 'all');
+	let hasFilters = $derived(!!(data.filters.from || data.filters.to || data.filters.search));
+	let currency = $derived(data.store?.currencySymbol ?? 'Rs.');
 
 	function buildUrl(overrides: Record<string, string | number>) {
 		const params = new URLSearchParams({
@@ -32,123 +25,91 @@
 				params.set(k, String(v));
 			}
 		}
+		for (const [k, v] of [...params.entries()]) if (v === '') params.delete(k);
 		return `/admin/orders?${params.toString()}`;
 	}
 </script>
 
-<div class="p-6 max-w-7xl mx-auto">
-	<div class="mb-6">
-		<h1 class="text-2xl font-bold text-gray-900">Orders</h1>
+<div class="adm-page">
+	<div class="adm-head">
+		<div>
+			<h1 class="adm-title">Orders</h1>
+			<p class="adm-sub">Every order placed in your store. Open one to update its status or contact the customer.</p>
+		</div>
 	</div>
 
-	<!-- Filters -->
-	<form method="GET" class="mb-6 flex flex-wrap gap-3 items-end">
-		<!-- Status filter -->
-		<div>
-			<label for="status" class="block text-sm font-medium text-gray-700 mb-1">Status</label>
-			<select
-				id="status"
-				name="status"
-				class="rounded-md border-gray-300 shadow-sm text-sm focus:ring-indigo-500 focus:border-indigo-500"
-				value={data.filters.status}
-			>
-				{#each STATUSES as s}
-					<option value={s}>{s.charAt(0).toUpperCase() + s.slice(1)}</option>
-				{/each}
-			</select>
-		</div>
+	<!-- Status tabs -->
+	<nav class="adm-tabs" aria-label="Filter by status">
+		{#each STATUSES as s}
+			<a href={buildUrl({ status: s === 'all' ? '' : s, page: 1 })} class="adm-tab" class:adm-tab--on={currentStatus === s}
+				aria-current={currentStatus === s ? 'page' : undefined}>
+				{titleCase(s)}
+			</a>
+		{/each}
+	</nav>
 
-		<!-- Date range -->
-		<div>
-			<label for="from" class="block text-sm font-medium text-gray-700 mb-1">From</label>
-			<input
-				type="date"
-				id="from"
-				name="from"
-				value={data.filters.from}
-				class="rounded-md border-gray-300 shadow-sm text-sm focus:ring-indigo-500 focus:border-indigo-500"
-			/>
+	<!-- Search + date filters -->
+	<form method="GET" class="adm-toolbar">
+		{#if data.filters.status}<input type="hidden" name="status" value={data.filters.status} />{/if}
+		<div class="adm-field adm-search">
+			<label for="search">Search</label>
+			<svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true">
+				<circle cx="11" cy="11" r="7" /><line x1="20" y1="20" x2="16.65" y2="16.65" />
+			</svg>
+			<input type="text" id="search" name="search" value={data.filters.search} placeholder="Order ref or customer name" />
 		</div>
-		<div>
-			<label for="to" class="block text-sm font-medium text-gray-700 mb-1">To</label>
-			<input
-				type="date"
-				id="to"
-				name="to"
-				value={data.filters.to}
-				class="rounded-md border-gray-300 shadow-sm text-sm focus:ring-indigo-500 focus:border-indigo-500"
-			/>
+		<div class="adm-field">
+			<label for="from">From</label>
+			<input type="date" id="from" name="from" value={data.filters.from} />
 		</div>
-
-		<!-- Search -->
-		<div>
-			<label for="search" class="block text-sm font-medium text-gray-700 mb-1">Search</label>
-			<input
-				type="text"
-				id="search"
-				name="search"
-				value={data.filters.search}
-				placeholder="Order ref or customer name"
-				class="rounded-md border-gray-300 shadow-sm text-sm focus:ring-indigo-500 focus:border-indigo-500 w-56"
-			/>
+		<div class="adm-field">
+			<label for="to">To</label>
+			<input type="date" id="to" name="to" value={data.filters.to} />
 		</div>
-
-		<button
-			type="submit"
-			class="btn btn-primary"
-		>
-			Filter
-		</button>
-		<a href="/admin/orders" class="btn btn-secondary">Clear</a>
+		<div class="adm-toolbar-actions">
+			{#if hasFilters}<a href={buildUrl({ from: '', to: '', search: '', page: 1 })} class="btn btn-secondary">Clear</a>{/if}
+			<button type="submit" class="btn btn-primary">Apply</button>
+		</div>
 	</form>
 
 	<!-- Table -->
-	<div class="bg-white shadow rounded-lg overflow-x-auto">
-		<table class="min-w-full divide-y divide-gray-200">
-			<thead class="bg-gray-50">
+	<div class="adm-table-wrap">
+		<table class="adm-table">
+			<thead>
 				<tr>
-					<th class="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">Order Ref</th>
-					<th class="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">Customer</th>
-					<th class="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">Total</th>
-					<th class="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">Status</th>
-					<th class="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">Date</th>
-					<th class="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">Actions</th>
+					<th>Order</th>
+					<th>Customer</th>
+					<th>Date</th>
+					<th>Status</th>
+					<th class="adm-num">Total</th>
+					<th class="adm-num"><span class="sr-only">Actions</span></th>
 				</tr>
 			</thead>
-			<tbody class="bg-white divide-y divide-gray-200">
+			<tbody>
 				{#each data.orders as order}
-					<tr class="hover:bg-gray-50">
-						<td class="px-6 py-4 whitespace-nowrap text-sm font-mono text-gray-900">
-							{order.orderNumber}
+					<tr>
+						<td>
+							<a href="/admin/orders/{order.id}" class="adm-link adm-mono">#{order.orderNumber}</a>
 						</td>
-						<td class="px-6 py-4 whitespace-nowrap text-sm text-gray-900">
-							<div>{order.customerName}</div>
-							<div class="text-gray-500 text-xs">{order.customerEmail}</div>
+						<td>
+							<div class="adm-strong">{order.customerName}</div>
+							{#if order.customerEmail}<div class="adm-small">{order.customerEmail}</div>{/if}
 						</td>
-						<td class="px-6 py-4 whitespace-nowrap text-sm text-gray-900">
-							PKR {order.total}
-						</td>
-						<td class="px-6 py-4 whitespace-nowrap">
-							<span class="px-2 py-1 rounded-full text-xs font-medium {statusColor(order.status)}">
-								{order.status}
-							</span>
-						</td>
-						<td class="px-6 py-4 whitespace-nowrap text-sm text-gray-500">
-							{new Date(order.createdAt).toLocaleDateString()}
-						</td>
-						<td class="px-6 py-4 whitespace-nowrap text-sm">
-							<a
-								href="/admin/orders/{order.id}"
-								class="btn btn-secondary btn-sm"
-							>
-								View
-							</a>
-						</td>
+						<td class="adm-muted">{new Date(order.createdAt).toLocaleDateString(undefined, { day: 'numeric', month: 'short', year: 'numeric' })}</td>
+						<td><span class="adm-badge {orderStatusBadge(order.status)}">{titleCase(order.status)}</span></td>
+						<td class="adm-num adm-strong">{currency} {Number(order.total).toLocaleString()}</td>
+						<td class="adm-num"><a href="/admin/orders/{order.id}" class="btn btn-secondary btn-sm">View</a></td>
 					</tr>
 				{:else}
 					<tr>
-						<td colspan="6" class="px-6 py-12 text-center text-gray-500">
-							No orders found.
+						<td colspan="6">
+							<div class="adm-empty">
+								<span class="adm-empty-icon" aria-hidden="true">
+									<svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M6 2 3 6v14a2 2 0 0 0 2 2h14a2 2 0 0 0 2-2V6l-3-4z" /><line x1="3" y1="6" x2="21" y2="6" /><path d="M16 10a4 4 0 0 1-8 0" /></svg>
+								</span>
+								<p class="adm-empty-title">No orders found</p>
+								<p>{currentStatus !== 'all' || hasFilters ? 'Try another status or clear the filters.' : 'Orders appear here as soon as customers check out.'}</p>
+							</div>
 						</td>
 					</tr>
 				{/each}
@@ -157,27 +118,13 @@
 	</div>
 
 	<!-- Pagination -->
-	<div class="mt-4 flex items-center justify-between">
-		<div class="text-sm text-gray-700">
-			Page {data.page}
+	{#if data.hasPrev || data.hasNext}
+		<div class="adm-pager">
+			<span>Page {data.page}</span>
+			<div class="adm-pager-btns">
+				{#if data.hasPrev}<a href={buildUrl({ page: data.page - 1 })} class="btn btn-secondary btn-sm">← Previous</a>{/if}
+				{#if data.hasNext}<a href={buildUrl({ page: data.page + 1 })} class="btn btn-secondary btn-sm">Next →</a>{/if}
+			</div>
 		</div>
-		<div class="flex gap-2">
-			{#if data.hasPrev}
-				<a
-					href={buildUrl({ page: data.page - 1 })}
-					class="px-3 py-1 text-sm bg-white border border-gray-300 rounded hover:bg-gray-50"
-				>
-					← Previous
-				</a>
-			{/if}
-			{#if data.hasNext}
-				<a
-					href={buildUrl({ page: data.page + 1 })}
-					class="px-3 py-1 text-sm bg-white border border-gray-300 rounded hover:bg-gray-50"
-				>
-					Next →
-				</a>
-			{/if}
-		</div>
-	</div>
+	{/if}
 </div>

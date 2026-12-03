@@ -42,27 +42,29 @@
 	resetForm();
 </script>
 
-<div class="p-6 max-w-7xl mx-auto">
-	<div class="mb-6">
-		<h1 class="text-2xl font-bold text-gray-900">Reels</h1>
-		<p class="text-sm text-gray-500 mt-1">
-			Short product videos shown in the storefront Reels feed. Paste a YouTube or YouTube Shorts link and pick
-			the product it shows. Reels can also be added from the product's own Reels tab. Shoppers see the price and can jump straight to the product.
-		</p>
+<div class="adm-page">
+	<div class="adm-head">
+		<div>
+			<h1 class="adm-title">Reels</h1>
+			<p class="adm-sub">
+				Short product videos shown in your store's Reels feed. Paste a YouTube or YouTube Shorts link and pick the
+				product it shows. Shoppers see the price and can jump straight to the product.
+			</p>
+		</div>
 	</div>
 
 	{#if form?.success}
-		<div class="mb-4 p-3 bg-green-50 border border-green-200 rounded text-green-700 text-sm">{form.success}</div>
+		<div class="adm-alert adm-alert--green">{form.success}</div>
 	{/if}
 	{#if form?.error}
-		<div class="mb-4 p-3 bg-red-50 border border-red-200 rounded text-red-700 text-sm">{form.error}</div>
+		<div class="adm-alert adm-alert--red">{form.error}</div>
 	{/if}
 
 	<!-- Add / edit form -->
 	<form
 		method="POST"
 		action={editingId ? '?/update' : '?/create'}
-		class="bg-white shadow rounded-lg p-5 mb-8 space-y-4"
+		class="adm-card"
 		use:enhance={() => {
 			saving = true;
 			return async ({ result, update }) => {
@@ -72,21 +74,16 @@
 			};
 		}}
 	>
-		<h2 class="text-base font-semibold text-gray-900">{editingId ? 'Edit reel' : 'Add a reel'}</h2>
+		<div class="adm-card-head">
+			<h2 class="adm-card-title">{editingId ? 'Edit reel' : 'Add a reel'}</h2>
+			{#if editingId}<span class="adm-badge adm-badge--blue">Editing</span>{/if}
+		</div>
 		{#if editingId}<input type="hidden" name="id" value={editingId} />{/if}
 
-		<div class="grid gap-4 md:grid-cols-2">
+		<div class="adm-card-body grid gap-4 md:grid-cols-2">
 			<div>
-				<label class="block text-sm font-medium text-gray-700 mb-1" for="reel-product">
-					Product <span class="text-red-500">*</span>
-				</label>
-				<select
-					id="reel-product"
-					name="productId"
-					bind:value={productId}
-					required
-					class="w-full border border-gray-300 rounded-lg px-3 py-2 text-sm bg-white"
-				>
+				<label class="block text-sm font-semibold text-[var(--color-text)] mb-1" for="reel-product">Product <span class="text-red-500">*</span></label>
+				<select id="reel-product" name="productId" bind:value={productId} required class="w-full text-sm">
 					<option value="" disabled>Select a product…</option>
 					{#each data.products as p}
 						<option value={p.id}>{p.title}</option>
@@ -95,9 +92,7 @@
 			</div>
 
 			<div>
-				<label class="block text-sm font-medium text-gray-700 mb-1" for="reel-url">
-					Video link <span class="text-red-500">*</span>
-				</label>
+				<label class="block text-sm font-semibold text-[var(--color-text)] mb-1" for="reel-url">Video link <span class="text-red-500">*</span></label>
 				<input
 					id="reel-url"
 					name="videoUrl"
@@ -105,7 +100,7 @@
 					bind:value={videoUrl}
 					required
 					placeholder="https://www.youtube.com/shorts/…"
-					class="w-full border border-gray-300 rounded-lg px-3 py-2 text-sm"
+					class="w-full text-sm"
 				/>
 				{#if videoUrl.trim()}
 					<p class="text-xs mt-1 {linkSource ? 'text-green-700' : 'text-red-600'}">
@@ -119,7 +114,7 @@
 			</div>
 
 			<div class="md:col-span-2">
-				<label class="block text-sm font-medium text-gray-700 mb-1" for="reel-caption">Caption (optional)</label>
+				<label class="block text-sm font-semibold text-[var(--color-text)] mb-1" for="reel-caption">Caption <span class="font-normal adm-muted">(optional)</span></label>
 				<input
 					id="reel-caption"
 					name="caption"
@@ -127,29 +122,23 @@
 					maxlength="300"
 					bind:value={caption}
 					placeholder="e.g. New colours just dropped 🔥"
-					class="w-full border border-gray-300 rounded-lg px-3 py-2 text-sm"
+					class="w-full text-sm"
 				/>
 			</div>
 
 			<div>
-				<label class="block text-sm font-medium text-gray-700 mb-1" for="reel-order">Display order</label>
-				<input
-					id="reel-order"
-					name="sortOrder"
-					type="number"
-					bind:value={sortOrder}
-					class="w-32 border border-gray-300 rounded-lg px-3 py-2 text-sm"
-				/>
-				<p class="text-xs text-gray-500 mt-1">Lower numbers show first.</p>
+				<label class="block text-sm font-semibold text-[var(--color-text)] mb-1" for="reel-order">Display order</label>
+				<input id="reel-order" name="sortOrder" type="number" bind:value={sortOrder} class="w-32 text-sm" />
+				<p class="adm-small mt-1">Lower numbers show first.</p>
 			</div>
 
-			<label class="flex items-center gap-2 text-sm text-gray-700 self-center">
-				<input type="checkbox" name="isPublished" bind:checked={isPublished} class="rounded" />
+			<label class="flex items-center gap-2 text-sm self-center">
+				<input type="checkbox" name="isPublished" bind:checked={isPublished} />
 				Show on storefront
 			</label>
 		</div>
 
-		<div class="flex gap-2">
+		<div class="flex gap-2 px-5 pb-5">
 			<button type="submit" class="btn btn-primary" disabled={saving}>
 				{saving ? 'Saving…' : editingId ? 'Save changes' : 'Add reel'}
 			</button>
@@ -160,78 +149,76 @@
 	</form>
 
 	<!-- Reels list -->
-	{#if data.reels.length === 0}
-		<div class="bg-white shadow rounded-lg p-10 text-center text-sm text-gray-500">
-			No reels yet. Add your first product video above.
-		</div>
-	{:else}
-		<div class="bg-white shadow rounded-lg overflow-hidden">
-			<div class="overflow-x-auto">
-				<table class="min-w-full divide-y divide-gray-200">
-					<thead class="bg-gray-50">
-						<tr>
-							<th class="px-4 py-3 text-left text-xs font-medium text-gray-500 uppercase">Video</th>
-							<th class="px-4 py-3 text-left text-xs font-medium text-gray-500 uppercase">Product</th>
-							<th class="px-4 py-3 text-left text-xs font-medium text-gray-500 uppercase">Caption</th>
-							<th class="px-4 py-3 text-left text-xs font-medium text-gray-500 uppercase">Order</th>
-							<th class="px-4 py-3 text-left text-xs font-medium text-gray-500 uppercase">Status</th>
-							<th class="px-4 py-3 text-left text-xs font-medium text-gray-500 uppercase">Actions</th>
-						</tr>
-					</thead>
-					<tbody class="divide-y divide-gray-200">
-						{#each data.reels as reel (reel.id)}
-							{@const src = parseVideoSource(reel.videoUrl)}
-							{@const thumb = src ? videoThumb(src) : null}
-							<tr class="hover:bg-gray-50">
-								<td class="px-4 py-3">
-									<a href={reel.videoUrl} target="_blank" rel="noopener" class="flex items-center gap-3">
-										{#if thumb}
-											<img src={thumb} alt="" class="w-12 h-16 object-cover rounded bg-gray-100" />
-										{:else}
-											<span class="w-12 h-16 rounded bg-gray-100 flex items-center justify-center text-lg">&#9654;</span>
-										{/if}
-										<span class="text-xs text-gray-600">{videoSourceLabel(src)}</span>
-									</a>
-								</td>
-								<td class="px-4 py-3 text-sm text-gray-900">{reel.productTitle ?? '—'}</td>
-								<td class="px-4 py-3 text-sm text-gray-700 max-w-xs"><p class="line-clamp-2">{reel.caption ?? '—'}</p></td>
-								<td class="px-4 py-3 text-sm text-gray-700">{reel.sortOrder}</td>
-								<td class="px-4 py-3">
-									<span
-										class="px-2 py-1 rounded-full text-xs font-medium {reel.isPublished
-											? 'bg-green-100 text-green-800'
-											: 'bg-gray-100 text-gray-800'}"
-									>
-										{reel.isPublished ? 'Live' : 'Hidden'}
-									</span>
-								</td>
-								<td class="px-4 py-3 text-sm">
-									<div class="flex items-center gap-2">
-										<button type="button" class="btn btn-secondary btn-sm" onclick={() => startEdit(reel)}>Edit</button>
-										<form method="POST" action="?/togglePublish" use:enhance>
-											<input type="hidden" name="id" value={reel.id} />
-											<input type="hidden" name="publish" value={reel.isPublished ? '0' : '1'} />
-											<button type="submit" class="btn btn-secondary btn-sm">{reel.isPublished ? 'Hide' : 'Publish'}</button>
-										</form>
-										{#if deleteConfirm === reel.id}
-											<form method="POST" action="?/delete" class="flex items-center gap-1" use:enhance={() => {
-												return async ({ update }) => { deleteConfirm = null; if (editingId === reel.id) resetForm(); await update(); };
-											}}>
-												<input type="hidden" name="id" value={reel.id} />
-												<span class="text-red-600 text-xs">Sure?</span>
-												<button type="submit" class="btn btn-danger btn-sm">Yes</button>
-												<button type="button" class="btn btn-secondary btn-sm" onclick={() => (deleteConfirm = null)}>No</button>
-											</form>
-										{:else}
-											<button type="button" class="btn btn-delete btn-sm" onclick={() => (deleteConfirm = reel.id)}>Delete</button>
-										{/if}
-									</div>
-								</td>
-							</tr>
-						{/each}
-					</tbody>
-				</table>
+	<div class="adm-table-wrap">
+		{#if data.reels.length === 0}
+			<div class="adm-empty">
+				<span class="adm-empty-icon" aria-hidden="true">
+					<svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="3" width="18" height="18" rx="4" /><path d="M10 9v6l5-3z" /></svg>
+				</span>
+				<p class="adm-empty-title">No reels yet</p>
+				<p>Add your first product video above.</p>
 			</div>
-		</div>
-	{/if}
+		{:else}
+			<table class="adm-table">
+				<thead>
+					<tr>
+						<th>Video</th>
+						<th>Product</th>
+						<th>Caption</th>
+						<th class="adm-num">Order</th>
+						<th>Status</th>
+						<th class="adm-num"><span class="sr-only">Actions</span></th>
+					</tr>
+				</thead>
+				<tbody>
+					{#each data.reels as reel (reel.id)}
+						{@const src = parseVideoSource(reel.videoUrl)}
+						{@const thumb = src ? videoThumb(src) : null}
+						<tr>
+							<td>
+								<a href={reel.videoUrl} target="_blank" rel="noopener" class="flex items-center gap-3">
+									{#if thumb}
+										<img src={thumb} alt="" class="adm-thumb" style="width:40px;height:56px;" />
+									{:else}
+										<span class="adm-thumb adm-thumb--empty" style="width:40px;height:56px;font-size:1rem;">&#9654;</span>
+									{/if}
+									<span class="adm-small">{videoSourceLabel(src)}</span>
+								</a>
+							</td>
+							<td class="adm-strong">{reel.productTitle ?? '—'}</td>
+							<td class="adm-muted" style="max-width:20rem;"><p class="line-clamp-2 m-0">{reel.caption ?? '—'}</p></td>
+							<td class="adm-num adm-muted">{reel.sortOrder}</td>
+							<td>
+								<span class="adm-badge {reel.isPublished ? 'adm-badge--green' : 'adm-badge--gray'}">
+									{reel.isPublished ? 'Live' : 'Hidden'}
+								</span>
+							</td>
+							<td>
+								<div class="adm-row-actions">
+									<button type="button" class="btn btn-secondary btn-sm" onclick={() => startEdit(reel)}>Edit</button>
+									<form method="POST" action="?/togglePublish" use:enhance>
+										<input type="hidden" name="id" value={reel.id} />
+										<input type="hidden" name="publish" value={reel.isPublished ? '0' : '1'} />
+										<button type="submit" class="btn btn-secondary btn-sm">{reel.isPublished ? 'Hide' : 'Publish'}</button>
+									</form>
+									{#if deleteConfirm === reel.id}
+										<form method="POST" action="?/delete" class="flex items-center gap-1" use:enhance={() => {
+											return async ({ update }) => { deleteConfirm = null; if (editingId === reel.id) resetForm(); await update(); };
+										}}>
+											<input type="hidden" name="id" value={reel.id} />
+											<span class="text-red-600 text-xs">Sure?</span>
+											<button type="submit" class="btn btn-danger btn-sm">Yes</button>
+											<button type="button" class="btn btn-secondary btn-sm" onclick={() => (deleteConfirm = null)}>No</button>
+										</form>
+									{:else}
+										<button type="button" class="btn btn-delete btn-sm" onclick={() => (deleteConfirm = reel.id)}>Delete</button>
+									{/if}
+								</div>
+							</td>
+						</tr>
+					{/each}
+				</tbody>
+			</table>
+		{/if}
+	</div>
 </div>

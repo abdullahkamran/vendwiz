@@ -4,6 +4,7 @@ import { db } from '$lib/server/db';
 import { stores, products } from '$lib/server/db/schema';
 import { and, count, eq } from 'drizzle-orm';
 import { storeBaseUrl } from '$lib/server/orderEmail';
+import { updateStore } from '$lib/server/stores';
 import {
 	ANDROID_STEPS,
 	isValidPackageName,
@@ -43,11 +44,8 @@ export const load: PageServerLoad = async ({ locals }) => {
 	};
 };
 
-async function update(storeId: string, values: Partial<typeof stores.$inferInsert>) {
-	await db
-		.update(stores)
-		.set({ ...values, updatedAt: new Date() })
-		.where(eq(stores.id, storeId));
+function update(storeId: string, values: Partial<typeof stores.$inferInsert>) {
+	return updateStore({ id: storeId }, values);
 }
 
 function requireStore(locals: App.Locals) {

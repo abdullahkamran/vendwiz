@@ -1,7 +1,8 @@
 import { defineConfig } from 'drizzle-kit';
 import { config } from 'dotenv';
 
-config({ path: '.env' });
+// .env.local on a development machine, .env on the server; the first file wins
+config({ path: ['.env.local', '.env'], quiet: true });
 
 export default defineConfig({
 	schema: './src/lib/server/db/schema.ts',

@@ -31,9 +31,13 @@ while true; do
 	if pg_dump "$db_url" --schema=public --format=custom --no-owner --no-privileges -f "/tmp/$name" &&
 		aws s3 cp "/tmp/$name" "s3://$BACKUP_S3_BUCKET/backups/$name" --endpoint-url "$endpoint" --only-show-errors; then
 		echo "$(date -u) backed up $name ($(du -h "/tmp/$name" | cut -f1))"
+		status=0
 	else
 		echo "$(date -u) BACKUP FAILED" >&2
+		status=1
 	fi
 	rm -f "/tmp/$name"
+	# BACKUP_ONCE=1: one dump, exit with its result (scheduled GitHub Actions job)
+	[ -n "${BACKUP_ONCE:-}" ] && exit "$status"
 	sleep 86400
 done

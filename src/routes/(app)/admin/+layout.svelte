@@ -53,7 +53,7 @@
 			{/if}
 			<div class="min-w-0">
 				<p class="text-base font-bold truncate tracking-tight" style="font-family: var(--font-heading);">{data.store.name}</p>
-				<p class="text-xs text-[var(--color-text-muted)] truncate">{data.store.subdomain}.vendwiz.com</p>
+				<p class="text-xs text-[var(--color-text-muted)] truncate">{data.storeUrl.replace(/^https?:\/\//, '')}</p>
 			</div>
 		</div>
 
@@ -92,9 +92,14 @@
 			<button
 				type="button"
 				onclick={handleSignOut}
-				class="w-full text-left text-xs text-[var(--color-text-muted)] hover:text-[var(--color-text)] transition-colors cursor-pointer px-1"
+				class="btn btn-primary btn-sm w-full"
 			>
-				Sign out →
+				<svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+					<path d="M9 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h4" />
+					<polyline points="16 17 21 12 16 7" />
+					<line x1="21" y1="12" x2="9" y2="12" />
+				</svg>
+				Sign out
 			</button>
 		</div>
 	</aside>

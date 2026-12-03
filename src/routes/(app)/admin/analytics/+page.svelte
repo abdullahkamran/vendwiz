@@ -154,14 +154,20 @@
 	}
 </script>
 
-<div class="p-6 max-w-7xl mx-auto">
-	<h1 class="text-2xl font-bold text-gray-900 mb-6">Analytics</h1>
+<div class="max-w-[1200px]">
+	<div class="adm-head mb-6">
+		<div>
+			<h1 class="adm-title">Analytics</h1>
+			<p class="adm-sub">How your store is doing: sales, orders and best sellers.</p>
+		</div>
+	</div>
 
 	<!-- ═══════════════ Overview: calendar months ═══════════════ -->
 	<section class="mb-12">
 		<div class="flex flex-wrap items-end justify-between gap-3 mb-5">
-			<form method="GET" autocomplete="off" class="flex items-center gap-2">
-				<label for="ov-month" class="text-sm text-gray-600">Month</label>
+			<form method="GET" autocomplete="off" class="adm-toolbar">
+				<div class="adm-field">
+				<label for="ov-month">Month</label>
 				<!-- Re-created whenever the loaded month changes, and autocomplete is off, so the browser can't
 				     restore an old choice on reload / back and show a month that isn't the one on screen. -->
 				{#key ov.selectedMonth}
@@ -171,6 +177,7 @@
 						{/each}
 					</select>
 				{/key}
+				</div>
 				<input type="hidden" name="months" value={ov.tableMonths} autocomplete="off" />
 				<input type="hidden" name="range" value={data.range} autocomplete="off" />
 				{#if data.range === 'custom'}
@@ -354,25 +361,28 @@
 		<div class="flex flex-wrap items-center justify-between gap-3 mb-3">
 			<p class="text-sm text-gray-600">Daily trend · also sets the range of the report further down</p>
 		<!-- Range selector -->
-		<form method="GET" class="flex items-center gap-3">
+		<form method="GET" class="adm-toolbar">
 			<input type="hidden" name="month" value={ov.selectedMonth} />
 			<input type="hidden" name="months" value={ov.tableMonths} />
-			<select
-				name="range"
-				class="rounded-md border-gray-300 shadow-sm text-sm focus:ring-indigo-500 focus:border-indigo-500"
-				value={data.range}
-			>
-				{#each RANGES as r}
-					<option value={r.value}>{r.label}</option>
-				{/each}
-			</select>
+			<div class="adm-field">
+				<label for="an-range">Date range</label>
+				<select id="an-range" name="range" value={data.range}>
+					{#each RANGES as r}
+						<option value={r.value}>{r.label}</option>
+					{/each}
+				</select>
+			</div>
 			{#if showCustom}
-				<input type="date" name="from" value={data.customFrom} class="rounded-md border-gray-300 shadow-sm text-sm" />
-				<input type="date" name="to" value={data.customTo} class="rounded-md border-gray-300 shadow-sm text-sm" />
+				<div class="adm-field">
+					<label for="an-from">From</label>
+					<input id="an-from" type="date" name="from" value={data.customFrom} />
+				</div>
+				<div class="adm-field">
+					<label for="an-to">To</label>
+					<input id="an-to" type="date" name="to" value={data.customTo} />
+				</div>
 			{/if}
-			<button type="submit" class="btn btn-primary">
-				Apply
-			</button>
+			<button type="submit" class="btn btn-primary">Apply</button>
 		</form>
 		</div>
 

@@ -1,7 +1,7 @@
 // One-off: move locally stored uploads to the S3/R2 bucket behind CDN_BUCKET_BASE_URL.
 //
-//   node --env-file=.env scripts/migrate-uploads-to-cdn.mjs           # dry run: report only
-//   node --env-file=.env scripts/migrate-uploads-to-cdn.mjs --apply   # upload + update rows
+//   node --env-file=.env.local scripts/migrate-uploads-to-cdn.mjs           # dry run: report only
+//   node --env-file=.env.local scripts/migrate-uploads-to-cdn.mjs --apply   # upload + update rows
 //
 // The database stores upload paths relative to the media base ("<storeId>/<folder>/<file>", see
 // src/lib/media.ts). For every image the database references, this script:

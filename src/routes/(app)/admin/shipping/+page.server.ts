@@ -1,6 +1,7 @@
 import { db } from '$lib/server/db';
 import { stores } from '$lib/server/db/schema';
 import { eq } from 'drizzle-orm';
+import { updateStore } from '$lib/server/stores';
 import type { PageServerLoad, Actions } from './$types';
 
 export const load: PageServerLoad = async ({ locals }) => {
@@ -26,16 +27,12 @@ export const actions: Actions = {
 			const taxRatePercent = taxRateStr ? parseFloat(taxRateStr) : 0;
 			const taxRate = taxRatePercent / 100;
 
-			await db
-				.update(stores)
-				.set({
-					shippingFee: shippingFee.toFixed(2),
-					freeShippingThreshold: freeShippingThreshold !== null ? freeShippingThreshold.toFixed(2) : null,
-					taxRate: taxRate.toFixed(4),
-					taxLabel,
-					updatedAt: new Date()
-				})
-				.where(eq(stores.ownerId, locals.user!.id));
+			await updateStore({ ownerId: locals.user!.id }, {
+				shippingFee: shippingFee.toFixed(2),
+				freeShippingThreshold: freeShippingThreshold !== null ? freeShippingThreshold.toFixed(2) : null,
+				taxRate: taxRate.toFixed(4),
+				taxLabel
+			});
 
 			return { success: true, error: null };
 		} catch (e) {

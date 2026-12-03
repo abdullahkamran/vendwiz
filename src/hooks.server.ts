@@ -6,6 +6,7 @@ import type { Handle, ServerInit } from '@sveltejs/kit';
 import { sequence } from '@sveltejs/kit/hooks';
 import { setMediaBase } from '$lib/media';
 import { mediaBaseUrl } from '$lib/server/storage/upload';
+import { getStoreBySubdomain } from '$lib/server/stores';
 
 // Stored upload paths resolve against this everywhere on the server (emails, SEO, manifest, …)
 export const init: ServerInit = () => {
@@ -42,7 +43,7 @@ export const subdomainHook: Handle = async ({ event, resolve }) => {
 	const rootDomain = import.meta.env.VITE_ROOT_DOMAIN ?? 'vendwiz.com';
 
 	// Strip port for local dev (e.g. mystore.localhost:5173)
-	const hostWithoutPort = host.split(':')[0];
+	const hostWithoutPort = host.split(':')[0].toLowerCase();
 
 	// Default: not a storefront request
 	event.locals.isStorefront = false;
@@ -53,11 +54,7 @@ export const subdomainHook: Handle = async ({ event, resolve }) => {
 		const subdomain = hostWithoutPort.split('.')[0];
 
 		if (subdomain && subdomain !== 'www' && subdomain !== 'app') {
-			// Look up the store
-			const storeRow = await db.query.stores.findFirst({
-				where: eq(stores.subdomain, subdomain),
-				with: { owner: true }
-			});
+			const storeRow = await getStoreBySubdomain(subdomain);
 
 			event.locals.subdomain = subdomain;
 			// Convenience aliases used by storefront routes
@@ -70,10 +67,7 @@ export const subdomainHook: Handle = async ({ event, resolve }) => {
 	if (!event.locals.isStorefront) {
 		const slug = extractPathSlug(event.url.pathname);
 		if (slug) {
-			const storeRow = await db.query.stores.findFirst({
-				where: eq(stores.subdomain, slug),
-				with: { owner: true }
-			});
+			const storeRow = await getStoreBySubdomain(slug);
 			event.locals.subdomain = slug;
 			event.locals.store = storeRow ?? null;
 			event.locals.isStorefront = !!storeRow;

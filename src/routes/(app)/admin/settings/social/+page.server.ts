@@ -2,6 +2,7 @@ import { fail } from '@sveltejs/kit';
 import { db } from '$lib/server/db';
 import { stores } from '$lib/server/db/schema';
 import { eq } from 'drizzle-orm';
+import { updateStore } from '$lib/server/stores';
 import type { PageServerLoad, Actions } from './$types';
 
 export const load: PageServerLoad = async ({ locals }) => {
@@ -47,18 +48,14 @@ export const actions: Actions = {
 			return fail(400, { error: 'You can list up to 20 stores' });
 		}
 
-		await db
-			.update(stores)
-			.set({
-				whatsapp,
-				instagram,
-				facebook,
-				contactEmail,
-				contactPhone,
-				storeLocations,
-				updatedAt: new Date()
-			})
-			.where(eq(stores.ownerId, locals.user!.id));
+		await updateStore({ ownerId: locals.user!.id }, {
+			whatsapp,
+			instagram,
+			facebook,
+			contactEmail,
+			contactPhone,
+			storeLocations
+		});
 
 		return { success: true };
 	}

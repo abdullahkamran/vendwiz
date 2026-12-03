@@ -6,7 +6,9 @@ import { existsSync } from 'node:fs';
 import path from 'node:path';
 import postgres from 'postgres';
 
-if (existsSync('.env')) process.loadEnvFile('.env');
+// .env.local on a development machine, .env on the server (written by pnpm deploy:server)
+const envFile = ['.env.local', '.env'].find((f) => existsSync(f));
+if (envFile) process.loadEnvFile(envFile);
 
 const url = process.env.DATABASE_URL_UNPOOLED || process.env.DATABASE_URL;
 if (!url) {

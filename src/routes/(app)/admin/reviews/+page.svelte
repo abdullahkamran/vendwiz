@@ -40,183 +40,137 @@
 	}
 </script>
 
-<div class="p-6 max-w-7xl mx-auto">
-	<div class="mb-6">
-		<h1 class="text-2xl font-bold text-gray-900">Reviews</h1>
+<div class="adm-page">
+	<div class="adm-head">
+		<div>
+			<h1 class="adm-title">Reviews</h1>
+			<p class="adm-sub">Customer reviews appear on your product pages once you approve them.</p>
+		</div>
 	</div>
 
 	{#if form?.success}
-		<div class="mb-4 p-3 bg-green-50 border border-green-200 rounded text-green-700 text-sm">
-			Action completed successfully.
-		</div>
+		<div class="adm-alert adm-alert--green">Done.</div>
 	{/if}
 
-	<!-- Tabs -->
-	<div class="mb-6 border-b border-gray-200">
-		<nav class="-mb-px flex gap-6">
-			{#each TABS as tab}
-				<a
-					href={tabHref(tab)}
-					class="pb-3 text-sm font-medium border-b-2 transition-colors {currentTab === tab
-						? 'border-indigo-600 text-indigo-600'
-						: 'border-transparent text-gray-500 hover:text-gray-700'}"
-				>
-					{tabLabel(tab)}
-				</a>
-			{/each}
-		</nav>
-	</div>
+	<!-- Status tabs -->
+	<nav class="adm-tabs" aria-label="Filter by status">
+		{#each TABS as tab}
+			<a href={tabHref(tab)} class="adm-tab" class:adm-tab--on={currentTab === tab} aria-current={currentTab === tab ? 'page' : undefined}>
+				{tabLabel(tab)}
+			</a>
+		{/each}
+	</nav>
 
 	<!-- Bulk actions -->
 	{#if selected.length > 0}
-		<div class="mb-4 flex items-center gap-3 p-3 bg-indigo-50 rounded-lg">
-			<span class="text-sm text-indigo-700">{selected.length} selected</span>
-			<form method="POST" action="?/approveAll" class="inline">
-				{#each selected as id}
-					<input type="hidden" name="ids" value={id} />
-				{/each}
-				<button type="submit" class="btn btn-success btn-sm">
-					Approve All
-				</button>
-			</form>
-			<button
-				type="button"
-				onclick={() => (deleteAllConfirm = true)}
-				class="btn btn-danger btn-sm"
-			>
-				Delete All
-			</button>
-			{#if deleteAllConfirm}
-				<form method="POST" action="?/deleteAll" class="inline flex items-center gap-2">
-					{#each selected as id}
-						<input type="hidden" name="ids" value={id} />
-					{/each}
-					<span class="text-sm text-red-700">Confirm delete {selected.length} reviews?</span>
-					<button type="submit" class="btn btn-danger btn-sm">
-						Yes, Delete
-					</button>
-					<button
-						type="button"
-						onclick={() => (deleteAllConfirm = false)}
-						class="btn btn-secondary btn-sm"
-					>
-						Cancel
-					</button>
-				</form>
-			{/if}
+		<div class="adm-toolbar" style="align-items:center;">
+			<span class="adm-strong text-sm">{selected.length} selected</span>
+			<div class="adm-toolbar-actions">
+				{#if deleteAllConfirm}
+					<form method="POST" action="?/deleteAll" class="flex items-center gap-2">
+						{#each selected as id}
+							<input type="hidden" name="ids" value={id} />
+						{/each}
+						<span class="text-sm text-red-700">Delete {selected.length} review{selected.length === 1 ? '' : 's'}?</span>
+						<button type="submit" class="btn btn-danger btn-sm">Yes, delete</button>
+						<button type="button" onclick={() => (deleteAllConfirm = false)} class="btn btn-secondary btn-sm">Cancel</button>
+					</form>
+				{:else}
+					<form method="POST" action="?/approveAll">
+						{#each selected as id}
+							<input type="hidden" name="ids" value={id} />
+						{/each}
+						<button type="submit" class="btn btn-success btn-sm">Approve selected</button>
+					</form>
+					<button type="button" onclick={() => (deleteAllConfirm = true)} class="btn btn-delete btn-sm">Delete selected</button>
+				{/if}
+			</div>
 		</div>
 	{/if}
 
-	<!-- Table -->
-	<div class="bg-white shadow rounded-lg overflow-hidden">
-		<div class="overflow-x-auto">
-		<table class="min-w-full divide-y divide-gray-200">
-			<thead class="bg-gray-50">
+	<div class="adm-table-wrap">
+		<table class="adm-table">
+			<thead>
 				<tr>
-					<th class="px-4 py-3">
+					<th style="width:1%;">
 						<input
 							type="checkbox"
+							aria-label="Select all"
 							onchange={toggleAll}
 							checked={selected.length === data.reviews.length && data.reviews.length > 0}
-							class="rounded"
 						/>
 					</th>
-					<th class="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase">Product</th>
-					<th class="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase">Customer</th>
-					<th class="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase">Rating</th>
-					<th class="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase">Review</th>
-					<th class="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase">Date</th>
-					<th class="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase">Status</th>
-					<th class="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase">Actions</th>
+					<th>Product</th>
+					<th>Customer</th>
+					<th>Rating</th>
+					<th>Review</th>
+					<th>Date</th>
+					<th>Status</th>
+					<th class="adm-num"><span class="sr-only">Actions</span></th>
 				</tr>
 			</thead>
-			<tbody class="bg-white divide-y divide-gray-200">
+			<tbody>
 				{#each data.reviews as review}
-					<tr class="hover:bg-gray-50">
-						<td class="px-4 py-4">
+					<tr>
+						<td>
 							<input
 								type="checkbox"
+								aria-label="Select review by {review.reviewerName}"
 								checked={selected.includes(review.id)}
 								onchange={() => toggleOne(review.id)}
-								class="rounded"
 							/>
 						</td>
-						<td class="px-6 py-4 text-sm text-gray-900">{review.productTitle ?? '—'}</td>
-						<td class="px-6 py-4 text-sm text-gray-900">{review.reviewerName}</td>
-						<td class="px-6 py-4 text-sm text-amber-500">{stars(review.rating)}</td>
-						<td class="px-6 py-4 text-sm text-gray-700 max-w-xs">
-							<p class="line-clamp-2">{review.body ?? '—'}</p>
-						</td>
-						<td class="px-6 py-4 text-sm text-gray-500">
-							{new Date(review.createdAt).toLocaleDateString()}
-						</td>
-						<td class="px-6 py-4">
-							<span
-								class="px-2 py-1 rounded-full text-xs font-medium {review.status === 'approved'
-									? 'bg-green-100 text-green-800'
-									: 'bg-gray-100 text-gray-800'}"
-							>
+						<td class="adm-strong">{review.productTitle ?? '—'}</td>
+						<td>{review.reviewerName}</td>
+						<td class="whitespace-nowrap" style="color:#f59e0b;" aria-label="{review.rating} out of 5">{stars(review.rating)}</td>
+						<td class="adm-muted" style="max-width:22rem;"><p class="line-clamp-2 m-0">{review.body ?? '—'}</p></td>
+						<td class="adm-muted whitespace-nowrap">{new Date(review.createdAt).toLocaleDateString(undefined, { day: 'numeric', month: 'short', year: 'numeric' })}</td>
+						<td>
+							<span class="adm-badge {review.status === 'approved' ? 'adm-badge--green' : 'adm-badge--gray'}">
 								{review.status === 'approved' ? 'Approved' : 'Hidden'}
 							</span>
 						</td>
-						<td class="px-6 py-4 text-sm">
-							<div class="flex items-center gap-2">
-							{#if review.status !== 'approved'}
-								<form method="POST" action="?/approve">
-									<input type="hidden" name="id" value={review.id} />
-									<button
-										type="submit"
-										class="btn btn-success btn-sm"
-									>
-										Approve
-									</button>
-								</form>
-							{:else}
-								<form method="POST" action="?/hide">
-									<input type="hidden" name="id" value={review.id} />
-									<button
-										type="submit"
-										class="btn btn-secondary btn-sm"
-									>
-										Hide
-									</button>
-								</form>
-							{/if}
+						<td>
+							<div class="adm-row-actions">
+								{#if review.status !== 'approved'}
+									<form method="POST" action="?/approve">
+										<input type="hidden" name="id" value={review.id} />
+										<button type="submit" class="btn btn-success btn-sm">Approve</button>
+									</form>
+								{:else}
+									<form method="POST" action="?/hide">
+										<input type="hidden" name="id" value={review.id} />
+										<button type="submit" class="btn btn-secondary btn-sm">Hide</button>
+									</form>
+								{/if}
 
-							{#if deleteConfirm === review.id}
-								<form method="POST" action="?/delete" class="inline flex items-center gap-1">
-									<input type="hidden" name="id" value={review.id} />
-									<span class="text-red-600 text-xs">Sure?</span>
-									<button type="submit" class="btn btn-danger btn-sm">Yes</button>
-									<button
-										type="button"
-										onclick={() => (deleteConfirm = null)}
-										class="btn btn-secondary btn-sm"
-									>
-										No
-									</button>
-								</form>
-							{:else}
-								<button
-									type="button"
-									onclick={() => (deleteConfirm = review.id)}
-									class="btn btn-delete btn-sm"
-								>
-									Delete
-								</button>
-							{/if}
+								{#if deleteConfirm === review.id}
+									<form method="POST" action="?/delete" class="flex items-center gap-1">
+										<input type="hidden" name="id" value={review.id} />
+										<span class="text-red-600 text-xs">Sure?</span>
+										<button type="submit" class="btn btn-danger btn-sm">Yes</button>
+										<button type="button" onclick={() => (deleteConfirm = null)} class="btn btn-secondary btn-sm">No</button>
+									</form>
+								{:else}
+									<button type="button" onclick={() => (deleteConfirm = review.id)} class="btn btn-delete btn-sm">Delete</button>
+								{/if}
 							</div>
 						</td>
 					</tr>
 				{:else}
 					<tr>
-						<td colspan="8" class="px-6 py-12 text-center text-gray-500">
-							No reviews found.
+						<td colspan="8">
+							<div class="adm-empty">
+								<span class="adm-empty-icon" aria-hidden="true">
+									<svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><polygon points="12 2 15.09 8.26 22 9.27 17 14.14 18.18 21.02 12 17.77 5.82 21.02 7 14.14 2 9.27 8.91 8.26 12 2" /></svg>
+								</span>
+								<p class="adm-empty-title">No reviews here</p>
+								<p>New reviews from customers will show up in this list.</p>
+							</div>
 						</td>
 					</tr>
 				{/each}
 			</tbody>
 		</table>
-		</div>
 	</div>
 </div>

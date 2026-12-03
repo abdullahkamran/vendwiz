@@ -218,55 +218,73 @@
   }
 </script>
 
-<div class="page">
-  <div class="page-header">
-    <h1>Categories</h1>
-    <button class="btn-primary" onclick={openNew}>+ New Category</button>
+<div class="adm-page" style="max-width:1000px;">
+  <div class="adm-head">
+    <div>
+      <h1 class="adm-title">Categories</h1>
+      <p class="adm-sub">Group your products. Sub-categories sit under a main category in your store's menu.</p>
+    </div>
+    <div class="adm-actions">
+      <button class="btn btn-primary" onclick={openNew}>+ New category</button>
+    </div>
   </div>
 
-  {#if categories.length === 0}
-    <div class="empty-state">
-      <p>No categories yet. Create your first category.</p>
-    </div>
-  {:else}
-    <div class="table-container">
-      <table>
+  <div class="adm-table-wrap">
+    {#if categories.length === 0}
+      <div class="adm-empty">
+        <span class="adm-empty-icon" aria-hidden="true">
+          <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M3 7a2 2 0 0 1 2-2h4l2 2h8a2 2 0 0 1 2 2v8a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z" /></svg>
+        </span>
+        <p class="adm-empty-title">No categories yet</p>
+        <p>Create your first category to organise your products.</p>
+        <button class="btn btn-primary btn-sm" onclick={openNew}>+ New category</button>
+      </div>
+    {:else}
+      <table class="adm-table">
         <thead>
           <tr>
-            <th>Image</th>
-            <th>Name</th>
+            <th>Category</th>
             <th>Slug</th>
             <th>Parent</th>
-            <th>Sort Order</th>
-            <th>Actions</th>
+            <th class="adm-num">Sort order</th>
+            <th class="adm-num"><span class="sr-only">Actions</span></th>
           </tr>
         </thead>
         <tbody>
           {#each categories as cat}
             <tr>
               <td>
-                {#if cat.imageUrl}
-                  <img src={mediaUrl(cat.imageUrl)} alt={cat.name} style="width:40px; height:40px; object-fit:cover; border-radius:4px; border:1px solid #e5e5e5;" />
+                <div class="flex items-center gap-3" class:child-indent={!!cat.parentId}>
+                  {#if cat.parentId}<span class="adm-muted" aria-hidden="true">↳</span>{/if}
+                  {#if cat.imageUrl}
+                    <img src={mediaUrl(cat.imageUrl)} alt={cat.name} class="adm-thumb" style="width:40px;height:40px;" />
+                  {:else}
+                    <span class="adm-thumb adm-thumb--empty" style="width:40px;height:40px;"></span>
+                  {/if}
+                  <span class="adm-strong">{cat.name}</span>
+                </div>
+              </td>
+              <td><span class="adm-mono adm-muted">{cat.slug}</span></td>
+              <td>
+                {#if cat.parentId}
+                  <span class="adm-badge adm-badge--gray adm-badge--plain">{getParentName(cat.parentId ?? null)}</span>
                 {:else}
-                  <span style="display:inline-block; width:40px; height:40px; background:#f3f4f6; border-radius:4px; border:1px solid #e5e5e5;"></span>
+                  <span class="adm-muted">Main category</span>
                 {/if}
               </td>
-              <td class:child-indent={!!cat.parentId}>
-                {cat.name}
-              </td>
-              <td><code>{cat.slug}</code></td>
-              <td>{getParentName(cat.parentId ?? null)}</td>
-              <td>{cat.sortOrder}</td>
-              <td class="actions-cell">
-                <button class="btn-edit btn-sm" onclick={() => openEdit(cat)}>Edit</button>
-                <button class="btn-delete btn-sm" onclick={() => (deleteTarget = cat)}>Delete</button>
+              <td class="adm-num adm-muted">{cat.sortOrder}</td>
+              <td>
+                <div class="adm-row-actions">
+                  <button class="btn btn-secondary btn-sm" onclick={() => openEdit(cat)}>Edit</button>
+                  <button class="btn btn-delete btn-sm" onclick={() => (deleteTarget = cat)}>Delete</button>
+                </div>
               </td>
             </tr>
           {/each}
         </tbody>
       </table>
-    </div>
-  {/if}
+    {/if}
+  </div>
 </div>
 
 <!-- Create/Edit Modal -->
@@ -391,162 +409,8 @@
 {/if}
 
 <style>
-  .page {
-    display: flex;
-    flex-direction: column;
-    gap: 1.5rem;
-    max-width: 960px;
-  }
-
-  .page-header {
-    display: flex;
-    align-items: center;
-    justify-content: space-between;
-    gap: 1rem;
-  }
-
-  h1 {
-    font-size: 1.5rem;
-    font-weight: 700;
-  }
-
-  .empty-state {
-    padding: 2rem;
-    text-align: center;
-    color: var(--color-secondary);
-    background: #fff;
-    border: 1px solid #e5e5e5;
-    border-radius: 8px;
-  }
-
-  .table-container {
-    background: #fff;
-    border: 1px solid #e5e5e5;
-    border-radius: 8px;
-    overflow-x: auto;
-  }
-
-  table {
-    width: 100%;
-    border-collapse: collapse;
-    font-size: 0.875rem;
-  }
-
-  th {
-    text-align: left;
-    padding: 0.75rem 1rem;
-    background: var(--color-surface);
-    border-bottom: 1px solid #e5e5e5;
-    font-weight: 600;
-    font-size: 0.8rem;
-    text-transform: uppercase;
-    letter-spacing: 0.04em;
-    color: var(--color-secondary);
-  }
-
-  td {
-    padding: 0.75rem 1rem;
-    border-bottom: 1px solid #f0f0f0;
-    vertical-align: middle;
-  }
-
-  tr:last-child td {
-    border-bottom: none;
-  }
-
-  tr:hover td {
-    background: #fafafa;
-  }
-
   .child-indent {
-    padding-left: 2rem;
-  }
-
-  code {
-    background: #f5f5f5;
-    padding: 2px 6px;
-    border-radius: 4px;
-    font-size: 0.8rem;
-    font-family: monospace;
-  }
-
-  .actions-cell {
-    display: flex;
-    gap: 0.5rem;
-  }
-
-  /* Buttons */
-  .btn-primary {
-    background: var(--color-text);
-    color: #fff;
-    border: none;
-    padding: 0.5rem 1rem;
-    border-radius: 6px;
-    font-size: 0.875rem;
-    font-weight: 600;
-    cursor: pointer;
-    transition: opacity 0.15s;
-  }
-
-  .btn-primary:hover {
-    opacity: 0.85;
-  }
-
-  .btn-secondary {
-    background: #fff;
-    color: var(--color-text);
-    border: 1px solid #e0e0e0;
-    padding: 0.5rem 1rem;
-    border-radius: 6px;
-    font-size: 0.875rem;
-    cursor: pointer;
-  }
-
-  .btn-secondary:hover {
-    background: var(--color-surface);
-  }
-
-  .btn-edit {
-    background: none;
-    border: 1px solid #e0e0e0;
-    padding: 0.3rem 0.6rem;
-    border-radius: 5px;
-    font-size: 0.8rem;
-    cursor: pointer;
-    color: var(--color-text);
-  }
-
-  .btn-edit:hover {
-    background: var(--color-surface);
-  }
-
-  .btn-delete {
-    background: none;
-    border: 1px solid #ffd0d0;
-    padding: 0.3rem 0.6rem;
-    border-radius: 5px;
-    font-size: 0.8rem;
-    cursor: pointer;
-    color: #cc3333;
-  }
-
-  .btn-delete:hover {
-    background: #ffe0e0;
-  }
-
-  .btn-danger {
-    background: #cc3333;
-    color: #fff;
-    border: none;
-    padding: 0.5rem 1rem;
-    border-radius: 6px;
-    font-size: 0.875rem;
-    font-weight: 600;
-    cursor: pointer;
-  }
-
-  .btn-danger:hover {
-    background: #aa2222;
+    padding-left: 1.25rem;
   }
 
   .btn-close {

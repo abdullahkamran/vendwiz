@@ -65,7 +65,7 @@
 			+ New discount
 		</a>
 		<a
-			href="{`//${data.store.subdomain}.vendwiz.com`}"
+			href={data.storeUrl}
 			target="_blank"
 			rel="noopener noreferrer"
 			class="btn btn-secondary"

@@ -2,6 +2,7 @@ import { fail } from '@sveltejs/kit';
 import { db } from '$lib/server/db';
 import { stores } from '$lib/server/db/schema';
 import { eq } from 'drizzle-orm';
+import { updateStore } from '$lib/server/stores';
 import type { PageServerLoad, Actions } from './$types';
 
 export const load: PageServerLoad = async ({ locals }) => {
@@ -32,10 +33,7 @@ export const actions: Actions = {
 			});
 		}
 
-		await db
-			.update(stores)
-			.set({ bankName, bankAccountTitle, bankAccountNumber, bankIban, bankBranch, updatedAt: new Date() })
-			.where(eq(stores.ownerId, locals.user!.id));
+		await updateStore({ ownerId: locals.user!.id }, { bankName, bankAccountTitle, bankAccountNumber, bankIban, bankBranch });
 
 		return { success: true };
 	}

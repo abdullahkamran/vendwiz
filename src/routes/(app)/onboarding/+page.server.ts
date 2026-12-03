@@ -5,6 +5,7 @@ import { eq, isNull } from 'drizzle-orm';
 import { nanoid } from 'nanoid';
 import { saveImage } from '$lib/server/storage/upload';
 import { createStoreSchema } from '$lib/schemas/onboarding';
+import { invalidateStore } from '$lib/server/stores';
 import type { PageServerLoad, Actions } from './$types';
 
 export const load: PageServerLoad = async ({ locals }) => {
@@ -105,6 +106,8 @@ export const actions: Actions = {
 			isActive: true,
 			verificationCode: licenseCode
 		});
+		// Someone may have visited the subdomain before it existed; drop the cached "no store"
+		invalidateStore(subdomain);
 
 		// Consume the license key
 		await db

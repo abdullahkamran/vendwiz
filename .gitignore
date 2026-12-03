@@ -32,3 +32,9 @@ local.db
 /blob-report/
 /playwright/.cache/
 .neon
+
+# pnpm deploy:server scratch
+/.deploy/
+
+# SSH keys: never commit
+ssh_digital_ocean*

@@ -3,6 +3,7 @@
 	import { enhance } from '$app/forms';
 	import type { PageData, ActionData } from './$types';
 	import { paymentLabel } from '$lib/paymentInfo';
+	import { orderStatusBadge, titleCase } from '$lib/adminUi';
 
 	let { data, form }: { data: PageData; form: ActionData } = $props();
 
@@ -21,17 +22,11 @@
 	let notes = $state(_initNotes);
 	let showCancelConfirm = $state(false);
 
-	const STATUS_COLORS: Record<string, string> = {
-		pending: 'bg-amber-100 text-amber-800',
-		processing: 'bg-blue-100 text-blue-800',
-		dispatched: 'bg-indigo-100 text-indigo-800',
-		completed: 'bg-green-100 text-green-800',
-		cancelled: 'bg-red-100 text-red-800'
-	};
-
-	function statusColor(status: string) {
-		return STATUS_COLORS[status] ?? 'bg-gray-100 text-gray-800';
-	}
+	let cur = $derived(data.store.currencySymbol);
+	const money = (v: string | number) => `${cur} ${Number(v).toLocaleString()}`;
+	const fmtDateTime = (d: string | Date) =>
+		new Date(d).toLocaleString(undefined, { day: 'numeric', month: 'short', year: 'numeric', hour: 'numeric', minute: '2-digit' });
+	let itemCount = $derived(data.items.reduce((n, i) => n + i.quantity, 0));
 
 	type OrderItemRow = typeof data.items[number];
 	const items: OrderItemRow[] = data.items;
@@ -43,180 +38,127 @@
 	}
 </script>
 
-<div class="p-6 max-w-4xl mx-auto">
-	<div class="mb-6 flex items-center gap-4">
-		<a href="/admin/orders" class="text-indigo-600 hover:text-indigo-900 text-sm">← Back to Orders</a>
-		<h1 class="text-2xl font-bold text-gray-900">Order #{data.order.orderNumber}</h1>
-		<span class="px-3 py-1 rounded-full text-sm font-medium {statusColor(data.order.status)}">
-			{data.order.status}
-		</span>
+<div class="adm-page">
+	<div class="adm-head">
+		<div>
+			<a href="/admin/orders" class="adm-back">← Back to orders</a>
+			<div class="flex flex-wrap items-center gap-3">
+				<h1 class="adm-title adm-mono" style="font-size:1.5rem;">#{data.order.orderNumber}</h1>
+				<span class="adm-badge {orderStatusBadge(data.order.status)}">{titleCase(data.order.status)}</span>
+			</div>
+			<p class="adm-sub">
+				Placed {fmtDateTime(data.order.createdAt)} · {paymentLabel(data.order.paymentMethod)} ·
+				{itemCount} item{itemCount === 1 ? '' : 's'}
+			</p>
+		</div>
+		<div class="adm-actions">
+			<span class="adm-small">Order total</span>
+			<span class="text-xl font-bold">{money(data.order.total)}</span>
+		</div>
 	</div>
 
 	{#if form?.error}
-		<div class="mb-4 p-3 bg-red-50 border border-red-200 rounded text-red-700 text-sm">
-			{form.error}
-		</div>
+		<div class="adm-alert adm-alert--red">{form.error}</div>
 	{/if}
 	{#if form && 'emailed' in form && form.emailed}
-		<div class="mb-4 p-3 bg-green-50 border border-green-200 rounded text-green-700 text-sm">
-			Email sent to the customer.
-		</div>
+		<div class="adm-alert adm-alert--green">Email sent to the customer.</div>
 	{:else if form?.success}
-		<div class="mb-4 p-3 bg-green-50 border border-green-200 rounded text-green-700 text-sm">
-			Updated successfully.
-		</div>
+		<div class="adm-alert adm-alert--green">Order updated.</div>
 	{/if}
 
-	<div class="grid grid-cols-1 lg:grid-cols-3 gap-6">
+	<div class="grid grid-cols-1 lg:grid-cols-3 gap-5 items-start">
 		<!-- Left column -->
-		<div class="lg:col-span-2 space-y-6">
-
-			<!-- Customer Info -->
-			<div class="bg-white shadow rounded-lg p-6">
-				<h2 class="text-lg font-semibold text-gray-900 mb-4">Customer</h2>
-				<dl class="grid grid-cols-2 gap-4 text-sm">
-					<div>
-						<dt class="text-gray-500">Name</dt>
-						<dd class="font-medium">{data.order.customerName}</dd>
-					</div>
-					<div>
-						<dt class="text-gray-500">Phone</dt>
-						<dd>
-							<a href="tel:{data.order.customerPhone}" class="text-indigo-600 hover:underline font-medium">
-								{data.order.customerPhone}
-							</a>
-						</dd>
-					</div>
-					<div>
-						<dt class="text-gray-500">Email</dt>
-						<dd class="font-medium">{data.order.customerEmail}</dd>
-					</div>
-					<div class="col-span-2">
-						<dt class="text-gray-500">Shipping Address</dt>
-						<dd class="font-medium">{data.order.shippingAddress}</dd>
-					</div>
-				</dl>
-			</div>
-
-			<!-- Order Items -->
-			<div class="bg-white shadow rounded-lg p-6">
-				<h2 class="text-lg font-semibold text-gray-900 mb-4">Items</h2>
-				<div class="divide-y divide-gray-200">
-					{#each items as item}
-						<div class="py-3 flex items-start gap-4">
-							{#if item.imageUrl}
-								<img
-									src={mediaUrl(item.imageUrl)}
-									alt={item.productTitle}
-									class="w-14 h-14 rounded object-cover bg-gray-100 shrink-0"
-								/>
-							{:else}
-								<div class="w-14 h-14 bg-gray-100 rounded flex items-center justify-center text-gray-400 text-xs shrink-0">
-									No img
-								</div>
-							{/if}
-							<div class="flex-1">
-								<div class="font-medium text-gray-900">{item.productTitle}</div>
-								{#if item.variantLabel}
-									<div class="text-xs text-gray-500">{item.variantLabel}</div>
-								{/if}
-								<div class="text-sm text-gray-600 mt-1">
-									Qty: {item.quantity} × {data.store.currencySymbol} {item.unitPrice}
-								</div>
-							</div>
-							<div class="font-medium text-gray-900">
-								{data.store.currencySymbol} {item.subtotal}
-							</div>
+		<div class="lg:col-span-2 flex flex-col gap-5">
+			<!-- Customer -->
+			<section class="adm-card">
+				<div class="adm-card-head"><h2 class="adm-card-title">Customer</h2></div>
+				<div class="adm-card-body">
+					<dl class="adm-dl adm-dl--2">
+						<div>
+							<dt>Name</dt>
+							<dd class="font-semibold">{data.order.customerName}</dd>
 						</div>
-					{/each}
+						<div>
+							<dt>Phone</dt>
+							<dd><a href="tel:{data.order.customerPhone}" class="adm-link">{data.order.customerPhone}</a></dd>
+						</div>
+						<div class="adm-span-2">
+							<dt>Email</dt>
+							<dd>
+								{#if data.order.customerEmail}
+									<a href="mailto:{data.order.customerEmail}" class="adm-link">{data.order.customerEmail}</a>
+								{:else}
+									<span class="adm-muted">Not provided</span>
+								{/if}
+							</dd>
+						</div>
+						<div class="adm-span-2">
+							<dt>Shipping address</dt>
+							<dd class="whitespace-pre-line">{data.order.shippingAddress}</dd>
+						</div>
+					</dl>
 				</div>
-			</div>
+			</section>
 
-			<!-- Pricing -->
-			<div class="bg-white shadow rounded-lg p-6">
-				<h2 class="text-lg font-semibold text-gray-900 mb-4">Pricing</h2>
-				<dl class="space-y-2 text-sm">
+			<!-- Items + totals -->
+			<section class="adm-card">
+				<div class="adm-card-head">
+					<h2 class="adm-card-title">Items</h2>
+					<span class="adm-small">{itemCount} item{itemCount === 1 ? '' : 's'}</span>
+				</div>
+				<ul class="divide-y divide-[var(--color-border)]">
+					{#each items as item}
+						<li class="flex items-center gap-4 px-5 py-3.5">
+							{#if item.imageUrl}
+								<img src={mediaUrl(item.imageUrl)} alt={item.productTitle} class="adm-thumb" style="width:52px;height:52px;" />
+							{:else}
+								<span class="adm-thumb adm-thumb--empty" style="width:52px;height:52px;">No image</span>
+							{/if}
+							<div class="flex-1 min-w-0">
+								<div class="font-semibold truncate">{item.productTitle}</div>
+								{#if item.variantLabel}<div class="adm-small">{item.variantLabel}</div>{/if}
+								<div class="adm-small mt-0.5">{item.quantity} × {money(item.unitPrice)}</div>
+							</div>
+							<div class="font-semibold tabular-nums whitespace-nowrap">{money(item.subtotal)}</div>
+						</li>
+					{/each}
+				</ul>
+				<dl class="border-t border-[var(--color-border)] px-5 py-4 space-y-2 text-sm bg-[#fafafa] rounded-b-[10px]">
 					<div class="flex justify-between">
-						<dt class="text-gray-500">Subtotal</dt>
-						<dd>{data.store.currencySymbol} {data.order.subtotal}</dd>
+						<dt class="adm-muted">Subtotal</dt>
+						<dd class="tabular-nums">{money(data.order.subtotal)}</dd>
 					</div>
 					<div class="flex justify-between">
-						<dt class="text-gray-500">Shipping</dt>
-						<dd>{data.store.currencySymbol} {data.order.shippingFee}</dd>
+						<dt class="adm-muted">Shipping</dt>
+						<dd class="tabular-nums">{money(data.order.shippingFee)}</dd>
 					</div>
 					<div class="flex justify-between">
-						<dt class="text-gray-500">{data.store.taxLabel || 'Tax'}</dt>
-						<dd>{data.store.currencySymbol} {data.order.taxAmount}</dd>
+						<dt class="adm-muted">{data.store.taxLabel || 'Tax'}</dt>
+						<dd class="tabular-nums">{money(data.order.taxAmount)}</dd>
 					</div>
 					{#if parseFloat(data.order.discountAmount) > 0}
-						<div class="flex justify-between text-green-600">
+						<div class="flex justify-between text-green-700">
 							<dt>Discount {data.order.discountCodeId ? `(${data.order.discountCodeId})` : ''}</dt>
-							<dd>-{data.store.currencySymbol} {data.order.discountAmount}</dd>
+							<dd class="tabular-nums">−{money(data.order.discountAmount)}</dd>
 						</div>
 					{/if}
-					<div class="flex justify-between font-bold text-base border-t pt-2 mt-2">
+					<div class="flex justify-between items-baseline font-bold text-base border-t border-[var(--color-border)] pt-3 mt-1">
 						<dt>Total</dt>
-						<dd>{data.store.currencySymbol} {data.order.total}</dd>
+						<dd class="tabular-nums">{money(data.order.total)}</dd>
 					</div>
 				</dl>
-			</div>
-
+			</section>
 		</div>
 
 		<!-- Right column -->
-		<div class="space-y-6">
-
-			<!-- WhatsApp -->
-			{#if data.waUrl}
-				<div class="bg-white shadow rounded-lg p-6">
-					<h2 class="text-lg font-semibold text-gray-900 mb-4">WhatsApp</h2>
-					<a
-						href={data.waUrl}
-						target="_blank"
-						rel="noopener noreferrer"
-						class="block w-full text-center px-4 py-2 bg-green-500 text-white text-sm rounded-md hover:bg-green-600"
-					>
-						📱 Send WhatsApp Confirmation
-					</a>
-				</div>
-			{/if}
-
-			<!-- Email customer (manual; the owner decides if and when) -->
-			<div class="bg-white shadow rounded-lg p-6">
-				<h2 class="text-lg font-semibold text-gray-900 mb-1">Email Customer</h2>
-				{#if data.order.customerEmail}
-					<p class="text-xs text-gray-500 mb-3">
-						Sends the current status (<strong>{data.order.status}</strong>) to {data.order.customerEmail}.
-						Nothing is sent automatically when you change the status.
-					</p>
-					<form method="POST" action="?/emailCustomer" use:enhance>
-						<button type="submit" class="btn btn-primary w-full">✉️ Email current status</button>
-					</form>
-					{#if data.notifications.length}
-						<ul class="mt-4 space-y-1 text-xs text-gray-600">
-							{#each data.notifications as n (n.id)}
-								<li>
-									{new Date(n.createdAt).toLocaleString()} · {n.status} ·
-									{#if n.result === 'sent'}
-										<span class="text-green-700">sent</span>
-									{:else}
-										<span class="text-red-700" title={n.error ?? ''}>failed</span>
-									{/if}
-								</li>
-							{/each}
-						</ul>
-					{/if}
-				{:else}
-					<p class="text-xs text-gray-500">The customer didn't provide an email address for this order.</p>
-				{/if}
-			</div>
-
-			<!-- Status + Notes (merged into one form so a single Update button saves both) -->
-			<div class="bg-white shadow rounded-lg p-6">
-				<h2 class="text-lg font-semibold text-gray-900 mb-4">Update Order</h2>
+		<div class="flex flex-col gap-5">
+			<!-- Status + notes (one form so a single button saves both) -->
+			<section class="adm-card">
+				<div class="adm-card-head"><h2 class="adm-card-title">Update order</h2></div>
 				<form
 					method="POST"
 					action="?/updateStatus"
+					class="adm-card-body flex flex-col gap-3"
 					use:enhance={() => {
 						return async ({ result, update }) => {
 							await update({ reset: false });
@@ -228,74 +170,115 @@
 						};
 					}}
 				>
-					<label class="block text-sm font-medium text-gray-700 mb-1">Status</label>
-					{#if data.order.status === 'cancelled'}
-						<!-- A disabled select isn't submitted; keep the status in the form so notes can still be saved -->
-						<input type="hidden" name="status" value="cancelled" />
-					{/if}
-					<select
-						name="status"
-						bind:value={selectedStatus}
-						onchange={handleStatusChange}
-						disabled={data.order.status === 'cancelled'}
-						class="w-full border border-[var(--color-border)] rounded text-sm mb-3 disabled:bg-[var(--color-surface-2)] disabled:text-[var(--color-text-muted)]"
-					>
-						{#each ALL_STATUSES as s}
-							<option value={s}>{s.charAt(0).toUpperCase() + s.slice(1)}</option>
-						{/each}
-					</select>
+					<div class="adm-field">
+						<label for="order-status">Status</label>
+						{#if data.order.status === 'cancelled'}
+							<!-- A disabled select isn't submitted; keep the status in the form so notes can still be saved -->
+							<input type="hidden" name="status" value="cancelled" />
+						{/if}
+						<select
+							id="order-status"
+							name="status"
+							bind:value={selectedStatus}
+							onchange={handleStatusChange}
+							disabled={data.order.status === 'cancelled'}
+							class="w-full text-sm disabled:bg-[var(--color-surface-2)] disabled:text-[var(--color-text-muted)]"
+						>
+							{#each ALL_STATUSES as s}
+								<option value={s}>{titleCase(s)}</option>
+							{/each}
+						</select>
+					</div>
 
 					{#if data.order.status === 'cancelled'}
-						<div class="mb-3 p-2 bg-gray-50 border border-gray-200 rounded text-gray-700 text-xs">
+						<div class="adm-alert adm-alert--gray text-xs">
 							This order is cancelled. Its items were returned to stock and the status can no longer be changed.
 						</div>
 					{:else if showCancelConfirm}
-						<div class="mb-3 p-2 bg-amber-50 border border-amber-200 rounded text-amber-800 text-xs">
+						<div class="adm-alert adm-alert--amber text-xs">
 							Cancelling will return this order's items to stock, and a cancelled order can't be changed afterwards.
 						</div>
 					{/if}
 
-					<label class="block text-sm font-medium text-gray-700 mb-1">Internal Notes</label>
-					<textarea
-						name="notes"
-						rows="4"
-						bind:value={notes}
-						class="w-full border border-[var(--color-border)] rounded text-sm mb-3"
-						placeholder="Add internal notes..."
-					></textarea>
+					<div class="adm-field">
+						<label for="order-notes">Internal notes</label>
+						<textarea id="order-notes" name="notes" rows="4" bind:value={notes} class="w-full text-sm" placeholder="Only you can see these notes…"></textarea>
+					</div>
 
-					<button
-						type="submit"
-						class="btn btn-primary w-full"
-					>
-						Update
-					</button>
+					<button type="submit" class="btn btn-primary w-full">Save changes</button>
 				</form>
-			</div>
+			</section>
 
-			<!-- Order Metadata -->
-			<div class="bg-white shadow rounded-lg p-6">
-				<h2 class="text-lg font-semibold text-gray-900 mb-4">Order Info</h2>
-				<dl class="space-y-2 text-sm">
-					<div>
-						<dt class="text-gray-500">Payment method</dt>
-						<dd class="font-medium">{paymentLabel(data.order.paymentMethod)}</dd>
-					</div>
-					<div>
-						<dt class="text-gray-500">Placed</dt>
-						<dd>{new Date(data.order.createdAt).toLocaleString()}</dd>
-					</div>
-					<div>
-						<dt class="text-gray-500">Updated</dt>
-						<dd>{new Date(data.order.updatedAt).toLocaleString()}</dd>
-					</div>
-					<div>
-						<dt class="text-gray-500">WA Sent</dt>
-						<dd>{data.order.whatsappSent ? 'Yes' : 'No'}</dd>
-					</div>
-				</dl>
-			</div>
+			<!-- Contact the customer -->
+			<section class="adm-card">
+				<div class="adm-card-head"><h2 class="adm-card-title">Contact customer</h2></div>
+				<div class="adm-card-body flex flex-col gap-3">
+					{#if data.waUrl}
+						<a href={data.waUrl} target="_blank" rel="noopener noreferrer" class="btn btn-success w-full">
+							<svg width="16" height="16" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M17.472 14.382c-.297-.149-1.758-.867-2.03-.967-.273-.099-.471-.148-.67.15-.197.297-.767.966-.94 1.164-.173.199-.347.223-.644.075-.297-.15-1.255-.463-2.39-1.475-.883-.788-1.48-1.761-1.653-2.059-.173-.297-.018-.458.13-.606.134-.133.298-.347.446-.52.149-.174.198-.298.298-.497.099-.198.05-.371-.025-.52-.075-.149-.669-1.612-.916-2.207-.242-.579-.487-.5-.669-.51-.173-.008-.371-.01-.57-.01-.198 0-.52.074-.792.372-.272.297-1.04 1.016-1.04 2.479 0 1.462 1.065 2.875 1.213 3.074.149.198 2.096 3.2 5.077 4.487.709.306 1.262.489 1.694.625.712.227 1.36.195 1.871.118.571-.085 1.758-.719 2.006-1.413.248-.694.248-1.289.173-1.413-.074-.124-.272-.198-.57-.347z"/><path d="M12 0C5.373 0 0 5.373 0 12c0 2.123.549 4.116 1.516 5.843L.057 23.428a.5.5 0 00.614.614l5.601-1.463A11.937 11.937 0 0012 24c6.627 0 12-5.373 12-12S18.627 0 12 0zm0 21.818a9.795 9.795 0 01-4.999-1.371l-.358-.213-3.716.971.991-3.625-.234-.372A9.796 9.796 0 012.182 12C2.182 6.566 6.566 2.182 12 2.182S21.818 6.566 21.818 12 17.434 21.818 12 21.818z"/></svg>
+							Send WhatsApp confirmation
+						</a>
+					{/if}
 
+					<!-- Email (manual; the owner decides if and when) -->
+					{#if data.order.customerEmail}
+						<form method="POST" action="?/emailCustomer" use:enhance>
+							<button type="submit" class="btn btn-secondary w-full">
+								<svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="5" width="18" height="14" rx="2" /><path d="m3 7 9 6 9-6" /></svg>
+								Email current status
+							</button>
+						</form>
+						<p class="adm-small">
+							Sends the current status (<strong>{titleCase(data.order.status)}</strong>) to {data.order.customerEmail}.
+							Nothing is sent automatically when you change the status.
+						</p>
+						{#if data.notifications.length}
+							<div>
+								<p class="adm-label mb-1.5">Emails sent</p>
+								<ul class="flex flex-col gap-1.5 text-xs">
+									{#each data.notifications as n (n.id)}
+										<li class="flex items-center justify-between gap-2">
+											<span class="adm-muted">{fmtDateTime(n.createdAt)} · {titleCase(n.status)}</span>
+											{#if n.result === 'sent'}
+												<span class="adm-badge adm-badge--green">Sent</span>
+											{:else}
+												<span class="adm-badge adm-badge--red" title={n.error ?? ''}>Failed</span>
+											{/if}
+										</li>
+									{/each}
+								</ul>
+							</div>
+						{/if}
+					{:else}
+						<p class="adm-small">The customer didn't provide an email address for this order.</p>
+					{/if}
+				</div>
+			</section>
+
+			<!-- Order metadata -->
+			<section class="adm-card">
+				<div class="adm-card-head"><h2 class="adm-card-title">Order info</h2></div>
+				<div class="adm-card-body">
+					<dl class="adm-dl">
+						<div>
+							<dt>Payment method</dt>
+							<dd class="font-semibold">{paymentLabel(data.order.paymentMethod)}</dd>
+						</div>
+						<div>
+							<dt>Placed</dt>
+							<dd>{fmtDateTime(data.order.createdAt)}</dd>
+						</div>
+						<div>
+							<dt>Last updated</dt>
+							<dd>{fmtDateTime(data.order.updatedAt)}</dd>
+						</div>
+						<div>
+							<dt>WhatsApp confirmation sent</dt>
+							<dd>{data.order.whatsappSent ? 'Yes' : 'No'}</dd>
+						</div>
+					</dl>
+				</div>
+			</section>
 		</div>
 	</div>
 </div>

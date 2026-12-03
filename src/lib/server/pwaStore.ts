@@ -1,6 +1,4 @@
-import { eq } from 'drizzle-orm';
-import { db } from '$lib/server/db';
-import { stores } from '$lib/server/db/schema';
+import { getStoreBySubdomain } from '$lib/server/stores';
 
 // Accept only leading-slash paths composed of safe characters; anything else
 // falls back to '' so the manifest scope defaults to the origin root.
@@ -24,9 +22,5 @@ export async function resolvePwaStore(
   if (locals.isStorefront && locals.store) return locals.store;
   const m = base.match(/^\/store\/([^/]+)/);
   if (!m) return null;
-  const row = await db.query.stores.findFirst({
-    where: eq(stores.subdomain, m[1]),
-    with: { owner: true }
-  });
-  return (row as Store | undefined) ?? null;
+  return getStoreBySubdomain(m[1]);
 }

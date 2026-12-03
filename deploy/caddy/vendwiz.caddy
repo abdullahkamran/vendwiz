@@ -1,0 +1,7 @@
+# Caddy site for a server without Docker (docs/DEPLOY.md). Copy to /etc/caddy/sites/ and reload
+# Caddy; it gets and renews the HTTPS certificate itself. Each app on the server gets its own
+# file like this one, with its own hostname and port (the PORT in that app's .env).
+vendwiz.11devs.com {
+	encode zstd gzip
+	reverse_proxy 127.0.0.1:5000
+}

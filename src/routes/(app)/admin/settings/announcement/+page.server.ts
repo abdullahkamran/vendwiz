@@ -3,6 +3,7 @@ import { stores } from '$lib/server/db/schema';
 import { eq } from 'drizzle-orm';
 import { fail } from '@sveltejs/kit';
 import { MEDIA_PATH } from '$lib/media';
+import { updateStore } from '$lib/server/stores';
 import type { PageServerLoad, Actions } from './$types';
 
 const MAX_SLIDES = 8;
@@ -45,17 +46,13 @@ export const actions: Actions = {
 			return fail(400, { error: 'Every slide needs an uploaded image' });
 		}
 
-		await db
-			.update(stores)
-			.set({
-				announcementEnabled,
-				announcementText,
-				announcementBg,
-				announcementFg,
-				heroSlides,
-				updatedAt: new Date()
-			})
-			.where(eq(stores.ownerId, locals.user!.id));
+		await updateStore({ ownerId: locals.user!.id }, {
+			announcementEnabled,
+			announcementText,
+			announcementBg,
+			announcementFg,
+			heroSlides
+		});
 
 		return { success: true };
 	}

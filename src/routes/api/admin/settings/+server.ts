@@ -5,6 +5,7 @@ import { eq } from 'drizzle-orm';
 import type { RequestHandler } from './$types';
 import type { InferSelectModel } from 'drizzle-orm';
 import { findCurrency } from '$lib/server/currencies';
+import { updateStore } from '$lib/server/stores';
 
 type StoreUpdate = Partial<
 	Pick<
@@ -92,9 +93,7 @@ export const PUT: RequestHandler = async ({ request, locals }) => {
 		throw error(400, 'No valid fields to update');
 	}
 
-	updates.updatedAt = new Date();
-
-	await db.update(stores).set(updates).where(eq(stores.id, store.id));
+	await updateStore({ id: store.id }, updates);
 
 	const updated = await db.query.stores.findFirst({
 		where: eq(stores.id, store.id)

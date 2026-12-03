@@ -75,16 +75,16 @@
 
 {#snippet copyField(label: string, value: string, key: string, multiline = false)}
 	<div class="mb-3">
-		<div class="flex items-center justify-between mb-1">
-			<span class="text-xs font-medium text-[--color-text-muted]">{label}</span>
-			<button type="button" class="text-xs text-[--color-accent] hover:underline" onclick={() => copy(value, key)}>
+		<div class="flex items-center justify-between mb-1.5">
+			<span class="adm-label">{label}</span>
+			<button type="button" class="btn btn-secondary btn-sm" onclick={() => copy(value, key)}>
 				{copied === key ? 'Copied ✓' : 'Copy'}
 			</button>
 		</div>
 		{#if multiline}
-			<pre class="text-xs whitespace-pre-wrap break-words bg-[--color-surface-2] border border-[--color-border] rounded-lg p-2 font-sans">{value}</pre>
+			<pre class="text-xs whitespace-pre-wrap break-words bg-[#f9fafb] border border-[var(--color-border)] rounded-lg p-3 font-sans m-0">{value}</pre>
 		{:else}
-			<code class="block text-xs break-all bg-[--color-surface-2] border border-[--color-border] rounded-lg px-2 py-1.5">{value}</code>
+			<code class="block text-xs break-all bg-[#f9fafb] border border-[var(--color-border)] rounded-lg px-3 py-2">{value}</code>
 		{/if}
 	</div>
 {/snippet}
@@ -116,24 +116,34 @@
 	</form>
 {/snippet}
 
-<div class="max-w-[760px]">
-	<h1 class="text-2xl font-bold text-[--color-text] mb-1">Android App</h1>
-	<p class="text-sm text-[--color-text-muted] mb-6">
-		Optional — publish your store on Google Play as your own app. Your customers already get an installable web app
-		from your store; this guide helps you list it on the Play Store too.
-	</p>
+<div class="adm-page adm-page--narrow">
+	<div class="adm-head">
+		<div>
+			<h1 class="adm-title">Android App</h1>
+			<p class="adm-sub">
+				Optional — publish your store on Google Play as your own app. Your customers already get an installable web app
+				from your store; this guide helps you list it on the Play Store too.
+			</p>
+		</div>
+		{#if store.androidAppEnabled}
+			<span class="adm-badge {doneCount === ANDROID_STEPS.length ? 'adm-badge--green' : 'adm-badge--blue'}">
+				{doneCount === ANDROID_STEPS.length ? 'All steps done' : 'In progress'}
+			</span>
+		{/if}
+	</div>
 
 	{#if !store.androidAppEnabled}
 		<!-- ── Not started: explain what's involved ───────────────────────────── -->
-		<section class="border border-[--color-border] rounded-xl p-6 mb-6 bg-[--color-surface]">
-			<h2 class="text-lg font-semibold mb-3">What you get</h2>
+		<section class="adm-card">
+			<div class="adm-card-head"><h2 class="adm-card-title">What you get</h2></div>
+			<div class="adm-card-body">
 			<ul class="text-sm space-y-1.5 list-disc pl-5 mb-5">
 				<li>Your own app on Google Play, under your store’s name and icon.</li>
 				<li>It shows your live store, so products, prices and orders are always up to date — no app updates needed when you change your store.</li>
 				<li>Customers can find you by searching on Google Play.</li>
 			</ul>
 
-			<h2 class="text-lg font-semibold mb-3">What it takes</h2>
+			<h3 class="adm-label mb-2">What it takes</h3>
 			<ul class="text-sm space-y-1.5 list-disc pl-5 mb-5">
 				<li><strong>$25 one-time fee</strong> paid to Google for a developer account, plus an ID check.</li>
 				<li><strong>About 1–2 hours</strong> following the steps on this page. No coding.</li>
@@ -143,19 +153,24 @@
 				</li>
 				<li>Google’s review, which usually takes a few days.</li>
 			</ul>
-			<p class="text-xs text-[--color-text-muted]">
+			<p class="adm-small m-0">
 				The app is published from <strong>your own</strong> Google Play account, so you own the listing, the reviews and the
 				customer relationship.
 			</p>
+			</div>
 		</section>
 
-		<section class="border border-[--color-border] rounded-xl p-6 mb-6 bg-[--color-surface]">
-			<h2 class="text-lg font-semibold mb-3">Is your store ready?</h2>
-			<ul class="space-y-2">
+		<section class="adm-card">
+			<div class="adm-card-head">
+				<h2 class="adm-card-title">Is your store ready?</h2>
+				<span class="adm-small">{Object.values(data.checks).filter(Boolean).length} of {Object.keys(data.checks).length} ready</span>
+			</div>
+			<div class="adm-card-body">
+			<ul class="space-y-3 m-0 p-0 list-none">
 				{#each Object.entries(data.checks) as [key, ok]}
 					{@const c = checkLabels[key as keyof typeof checkLabels]}
-					<li class="flex items-start gap-2 text-sm">
-						<span class={ok ? 'text-green-600' : 'text-amber-600'}>{ok ? '✓' : '!'}</span>
+					<li class="flex items-start gap-3 text-sm">
+						<span class="flex-none w-5 h-5 rounded-full flex items-center justify-center text-[11px] font-bold mt-px {ok ? 'bg-green-100 text-green-700' : 'bg-amber-100 text-amber-700'}">{ok ? '✓' : '!'}</span>
 						<span>
 							{c.label}
 							{#if !ok}
@@ -168,7 +183,8 @@
 					</li>
 				{/each}
 			</ul>
-			<p class="text-xs text-[--color-text-muted] mt-3">You can start the guide now and fix these as you go.</p>
+			<p class="adm-small mt-4 mb-0">You can start the guide now and fix these as you go.</p>
+			</div>
 		</section>
 
 		<form method="POST" action="?/enable" use:enhance={submitting('enable')} class="flex justify-end">
@@ -179,44 +195,47 @@
 	{:else}
 		<!-- ── Guide ──────────────────────────────────────────────────────────── -->
 		{#if !data.hasOwnOrigin}
-			<div class="mb-5 rounded-lg px-4 py-3 text-sm bg-amber-50 border border-amber-200 text-amber-900">
-				Your store is currently served from <strong>{data.storeUrl}</strong>. The app can only be linked to a live store
-				at its own https address, so some steps below won’t work until it is.
+			<div class="adm-alert adm-alert--amber">
+				<p class="m-0">
+					Your store is currently served from <strong>{data.storeUrl}</strong>. The app can only be linked to a live store
+					at its own https address, so some steps below won’t work until it is.
+				</p>
 			</div>
 		{/if}
 
-		<div class="mb-6">
-			<div class="flex items-center justify-between text-sm mb-1.5">
-				<span class="font-medium">{doneCount} of {ANDROID_STEPS.length} steps done</span>
+		<div class="adm-card adm-card-body">
+			<div class="flex items-center justify-between gap-3 text-sm mb-2.5">
+				<span><strong>{doneCount} of {ANDROID_STEPS.length}</strong> <span class="adm-muted">steps done</span></span>
 				{#if store.androidPlayUrl}
-					<a href={store.androidPlayUrl} target="_blank" rel="noopener" class="text-[--color-accent] hover:underline">View on Google Play ↗</a>
+					<a href={store.androidPlayUrl} target="_blank" rel="noopener" class="adm-link">View on Google Play ↗</a>
 				{/if}
 			</div>
-			<div class="h-2 rounded-full bg-[--color-surface-2] overflow-hidden">
-				<div class="h-full bg-green-500 transition-all" style="width: {(doneCount / ANDROID_STEPS.length) * 100}%"></div>
+			<div class="h-2.5 rounded-full bg-[#eef0f3] overflow-hidden">
+				<div class="h-full rounded-full bg-green-500 transition-all" style="width: {(doneCount / ANDROID_STEPS.length) * 100}%"></div>
 			</div>
 		</div>
 
-		<ol class="space-y-3">
+		<ol class="space-y-3 m-0 p-0 list-none">
 			{#each steps as step, i (step.id)}
 				{@const isDone = done.has(step.id)}
 				<li>
-					<details class="group border border-[--color-border] rounded-xl bg-[--color-surface]" open={step.id === current}>
-						<summary class="flex items-center gap-3 px-5 py-4 cursor-pointer list-none">
+					<details class="group adm-card overflow-hidden {step.id === current ? 'ring-2 ring-[var(--color-text)] border-transparent' : ''}" open={step.id === current}>
+						<summary class="flex items-center gap-3 px-5 py-4 cursor-pointer list-none hover:bg-[#fafafa]">
 							<span
-								class="flex-none w-7 h-7 rounded-full flex items-center justify-center text-sm font-semibold
-									{isDone ? 'bg-green-500 text-white' : 'bg-[--color-surface-2] text-[--color-text-muted]'}"
+								class="flex-none w-8 h-8 rounded-full flex items-center justify-center text-sm font-bold
+									{isDone ? 'bg-green-500 text-white' : step.id === current ? 'bg-[var(--color-text)] text-white' : 'bg-[#eef0f3] text-[var(--color-text-muted)]'}"
 							>
 								{isDone ? '✓' : i + 1}
 							</span>
 							<span class="flex-1 min-w-0">
-								<span class="block font-medium {isDone ? 'text-[--color-text-muted]' : ''}">{step.title}</span>
-								<span class="block text-xs text-[--color-text-muted]">{step.summary}</span>
+								<span class="block font-semibold {isDone ? 'text-[var(--color-text-muted)]' : ''}">{step.title}</span>
+								<span class="block adm-small">{step.summary}</span>
 							</span>
-							<span class="text-[--color-text-muted] transition-transform group-open:rotate-90">›</span>
+							{#if step.id === current}<span class="adm-badge adm-badge--blue">Up next</span>{:else if isDone}<span class="adm-badge adm-badge--green">Done</span>{/if}
+							<svg class="flex-none text-[var(--color-text-muted)] transition-transform group-open:rotate-90" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><polyline points="9 6 15 12 9 18" /></svg>
 						</summary>
 
-						<div class="px-5 pb-5 pt-1 text-sm leading-relaxed border-t border-[--color-border]">
+						<div class="px-5 pb-5 pt-1 text-sm leading-relaxed border-t border-[var(--color-border)]">
 							<div class="pt-4 space-y-3">
 								{#if step.id === 'account'}
 									<ol class="list-decimal pl-5 space-y-1.5">
@@ -263,7 +282,7 @@
 										<li>Leave the other options as they are. Under <strong>Signing key</strong> keep <strong>Create new</strong> and enter your name and business details.</li>
 										<li>Click <strong>Download</strong>. You’ll get a ZIP file.</li>
 									</ol>
-									<div class="rounded-lg px-3 py-2 text-sm bg-red-50 border border-red-200 text-red-900">
+									<div class="adm-alert adm-alert--red">
 										<strong>Keep the ZIP safe and backed up.</strong> It contains <code>signing.keystore</code> and
 										<code>signing-key-info.txt</code> (its passwords). You need them for every future update — if you lose
 										them you’ll have to contact Google support to reset your upload key.
@@ -408,9 +427,9 @@
 			{/each}
 		</ol>
 
-		<section class="border border-[--color-border] rounded-xl p-5 mt-6 bg-[--color-surface] text-sm">
-			<h2 class="font-semibold mb-2">After you’re live</h2>
-			<ul class="list-disc pl-5 space-y-1.5">
+		<section class="adm-card text-sm">
+			<div class="adm-card-head"><h2 class="adm-card-title">After you’re live</h2></div>
+			<ul class="list-disc pl-10 pr-5 py-4 space-y-1.5 m-0">
 				<li>Changes to your products, prices, design and pages show up in the app straight away — no app update needed.</li>
 				<li>
 					You only need to build a new version if you change the app’s name or icon. Use PWABuilder again with the
@@ -420,8 +439,8 @@
 			</ul>
 		</section>
 
-		<div class="mt-6 flex justify-end">
-			<button type="button" class="text-sm text-red-600 hover:underline" onclick={() => (confirmDisable = true)}>
+		<div class="flex justify-end">
+			<button type="button" class="btn btn-delete btn-sm" onclick={() => (confirmDisable = true)}>
 				Turn off Android app
 			</button>
 		</div>
