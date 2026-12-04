@@ -71,6 +71,32 @@ const run = (cmd, args, opts = {}) => {
 	if (r.status !== 0) fail(`${cmd} exited with ${r.status}`);
 };
 
+// Windows' own OpenSSH: it uses the Windows ssh-agent, where the server key is unlocked. Git
+// Bash's ssh comes first on PATH there and can't reach that agent, so it fails with
+// "Permission denied (publickey)" even though the server accepts the key.
+const winSsh = (exe) => {
+	const p = path.join(process.env.SystemRoot || 'C:\\Windows', 'System32', 'OpenSSH', exe);
+	return existsSync(p) ? p : exe;
+};
+const ssh = process.platform === 'win32' ? winSsh('ssh.exe') : 'ssh';
+const scp = process.platform === 'win32' ? winSsh('scp.exe') : 'scp';
+
+// Check the connection before spending time on a build. BatchMode: never stop to ask for a
+// passphrase or password, so a key that isn't loaded fails here, at once.
+if (!dryRun) {
+	step(`Checking SSH access to ${host}`);
+	const r = spawnSync(ssh, [...sshArgs, '-o', 'BatchMode=yes', '-o', 'ConnectTimeout=15', host, 'true'], {
+		stdio: ['ignore', 'ignore', 'pipe'],
+		encoding: 'utf8'
+	});
+	if (r.error) fail(`${ssh}: ${r.error.message}`);
+	if (r.status !== 0)
+		fail(
+			`Cannot log in to ${host} over SSH:\n  ${(r.stderr || '').trim().split('\n').pop()}\n` +
+				`  Is the server's key loaded in ssh-agent (ssh-add -l)? A key with a passphrase must be added there first.`
+		);
+}
+
 // Warn about code that would go live without being committed
 try {
 	const dirty = execFileSync('git', ['status', '--porcelain'], { encoding: 'utf8' }).trim();
@@ -111,8 +137,8 @@ if (dryRun) {
 // Uploads go to a folder only the deploy user can read, since .env.prod holds secrets
 const incoming = `apps/${APP}/incoming`;
 step(`Uploading to ${host}`);
-run('ssh', [...sshArgs, host, `mkdir -p apps/${APP} && mkdir -p -m 700 ${incoming}`]);
-run('scp', [...scpArgs, '-q', archive, PROD_ENV, `${host}:${incoming}/`]);
+run(ssh, [...sshArgs, host, `mkdir -p apps/${APP} && mkdir -p -m 700 ${incoming}`]);
+run(scp, [...scpArgs, '-q', archive, PROD_ENV, `${host}:${incoming}/`]);
 rmSync(archive);
 
 // Runs on the server (bash). Sent over stdin so Windows line endings in a checked-out file
@@ -178,7 +204,7 @@ ls -1dt "$BASE"/releases/*/ | tail -n +4 | xargs -r rm -rf
 `;
 
 step('Installing, migrating and starting with pm2 on the server');
-run('ssh', [...sshArgs, host, 'bash', '-s', '--', APP, release, archiveName, port], {
+run(ssh, [...sshArgs, host, 'bash', '-s', '--', APP, release, archiveName, port], {
 	input: remote,
 	stdio: ['pipe', 'inherit', 'inherit']
 });
