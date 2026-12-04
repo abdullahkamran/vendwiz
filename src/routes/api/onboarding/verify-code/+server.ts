@@ -1,7 +1,7 @@
 import { json } from '@sveltejs/kit';
 import { db } from '$lib/server/db';
 import { licenseKeys } from '$lib/server/db/schema';
-import { eq, isNull } from 'drizzle-orm';
+import { sql } from 'drizzle-orm';
 import { verifyCodeSchema } from '$lib/schemas/onboarding';
 import type { RequestHandler } from './$types';
 
@@ -19,9 +19,10 @@ export const POST: RequestHandler = async ({ request, locals }) => {
 
 	const { code } = parsed.data;
 
-	// Must exist and not already be redeemed
+	// Must exist and not already be redeemed. Case-insensitive: the input field displays text
+	// uppercased, so a code typed in lowercase looks right but would not match exactly.
 	const license = await db.query.licenseKeys.findFirst({
-		where: eq(licenseKeys.code, code)
+		where: sql`upper(${licenseKeys.code}) = upper(${code})`
 	});
 
 	if (!license) {

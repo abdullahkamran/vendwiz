@@ -1,7 +1,7 @@
 import { fail, redirect } from '@sveltejs/kit';
 import { db } from '$lib/server/db';
 import { stores, licenseKeys } from '$lib/server/db/schema';
-import { eq, isNull } from 'drizzle-orm';
+import { eq, isNull, sql } from 'drizzle-orm';
 import { nanoid } from 'nanoid';
 import { saveImage } from '$lib/server/storage/upload';
 import { createStoreSchema } from '$lib/schemas/onboarding';
@@ -48,9 +48,9 @@ export const actions: Actions = {
 
 		const { licenseCode, subdomain, name, description, theme } = parsed.data;
 
-		// Re-verify license code server-side
+		// Re-verify license code server-side (case-insensitive: the input field shows text uppercased)
 		const license = await db.query.licenseKeys.findFirst({
-			where: eq(licenseKeys.code, licenseCode)
+			where: sql`upper(${licenseKeys.code}) = upper(${licenseCode.trim()})`
 		});
 
 		if (!license || license.usedByStoreId) {
