@@ -10,6 +10,9 @@
 
 	let sidebarOpen = $state(false);
 
+	// Preview link to the storefront on the current host
+	const storePath = $derived(`/store/${data.store.subdomain}`);
+
 	const navOnClick = makeNavOnClick((v) => (sidebarOpen = v));
 
 	function isActive(href: string) {
@@ -53,8 +56,31 @@
 			{/if}
 			<div class="min-w-0">
 				<p class="text-base font-bold truncate tracking-tight" style="font-family: var(--font-heading);">{data.store.name}</p>
-				<p class="text-xs text-[var(--color-text-muted)] truncate">{data.storeUrl.replace(/^https?:\/\//, '')}</p>
+				<a
+					href={storePath}
+					target="_blank"
+					rel="noopener noreferrer"
+					class="block text-xs text-[var(--color-text-muted)] truncate hover:text-[var(--color-primary)] hover:underline"
+					title={$page.url.origin + storePath}
+				>{$page.url.host}{storePath}</a>
 			</div>
+		</div>
+
+		<!-- Preview storefront -->
+		<div class="px-3 pt-4">
+			<a
+				href={storePath}
+				target="_blank"
+				rel="noopener noreferrer"
+				class="btn btn-secondary btn-sm w-full"
+			>
+				<svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+					<path d="M18 13v6a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h6" />
+					<polyline points="15 3 21 3 21 9" />
+					<line x1="10" y1="14" x2="21" y2="3" />
+				</svg>
+				View store
+			</a>
 		</div>
 
 		<!-- Nav -->
@@ -118,7 +144,21 @@
 					<path stroke-linecap="round" stroke-linejoin="round" d="M4 6h16M4 12h16M4 18h16" />
 				</svg>
 			</button>
-			<span class="text-base font-bold tracking-tight text-[var(--color-primary)]" style="font-family: var(--font-heading);">{data.store.name}</span>
+			<span class="flex-1 min-w-0 truncate text-base font-bold tracking-tight text-[var(--color-primary)]" style="font-family: var(--font-heading);">{data.store.name}</span>
+			<a
+				href={storePath}
+				target="_blank"
+				rel="noopener noreferrer"
+				class="p-1.5 rounded-lg hover:bg-[var(--color-surface-2)] text-[var(--color-text-muted)]"
+				aria-label="View store"
+				title="View store"
+			>
+				<svg class="w-5 h-5" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" viewBox="0 0 24 24" aria-hidden="true">
+					<path d="M18 13v6a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h6" />
+					<polyline points="15 3 21 3 21 9" />
+					<line x1="10" y1="14" x2="21" y2="3" />
+				</svg>
+			</a>
 		</header>
 
 		<!-- Page content -->
