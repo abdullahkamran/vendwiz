@@ -446,7 +446,8 @@
 
   /* ── Order summary box ── */
   .cart-summary-box {
-    background: var(--sf-surface);
+    background: var(--sf-card-bg, #fff);
+    box-shadow: var(--sf-card-shadow, 0 1px 3px rgba(0, 0, 0, 0.08));
     border-radius: var(--sf-radius-lg);
     padding: 20px;
     border: 1px solid var(--sf-border);

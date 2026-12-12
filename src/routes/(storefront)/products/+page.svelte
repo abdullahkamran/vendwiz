@@ -974,7 +974,8 @@
       position: sticky;
       top: 112px;
       margin-top: 16px;
-      background: var(--sf-bg, #fff);
+      background: var(--sf-card-bg, #fff);
+      box-shadow: var(--sf-card-shadow, 0 1px 3px rgba(0, 0, 0, 0.08));
       border: 1px solid var(--sf-border, #dee2e6);
       border-radius: var(--sf-radius-lg, 12px);
       padding: 18px 20px 6px;

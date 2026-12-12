@@ -3,7 +3,7 @@
   import { mediaUrl } from '$lib/media';
   import { cart, cartDiscount } from '$lib/stores/cart';
   import { saveRecentOrder } from '$lib/stores/recentOrders';
-  import { goto } from '$app/navigation';
+  import { goto, afterNavigate } from '$app/navigation';
   import { onMount } from 'svelte';
   import { checkoutSchema } from '$lib/schemas/storefront';
   import { COUNTRIES, defaultCountryIso, findCountry } from '$lib/countries';
@@ -14,6 +14,16 @@
   let { data }: { data: import('./$types').PageData } = $props();
   let store = $derived(data.store);
   let basePath = $derived(data.basePath ?? '');
+
+  // Back: return to the page the shopper came from inside the store (cart, cart drawer on any page);
+  // opened directly (no earlier page in this tab), fall back to the cart.
+  let cameFromStore = false;
+  afterNavigate(({ from }) => { cameFromStore = !!from; });
+  function goBack(e: MouseEvent) {
+    if (!cameFromStore) return; // follow the link to the cart
+    e.preventDefault();
+    history.back();
+  }
 
   let shippingRules = $state<ShippingRules>(NO_SHIPPING);
   let taxRate = $state(0);
@@ -176,14 +186,21 @@
 </svelte:head>
 
 <div class="checkout-page">
+  <a href="{basePath}/cart" class="checkout-back" onclick={goBack}>
+    <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+      <path d="M15 18l-6-6 6-6"/>
+    </svg>
+    Back
+  </a>
   <h1 class="checkout-title">Checkout</h1>
 
+  <!-- Mobile: order summary first, then the form. Desktop: form left, summary right. -->
   <div class="checkout-cols">
     <!-- Left: customer form -->
     <div class="checkout-form-col">
     <!-- Customer form — novalidate so we handle validation ourselves -->
     <form novalidate onsubmit={(e) => { e.preventDefault(); placeOrder(); }}>
-      <div style="border:1px solid var(--sf-border); border-radius:var(--sf-radius-lg); padding:24px; margin-bottom:24px; background:var(--sf-bg);">
+      <div class="co-card">
         <h2 style="font-size:1.1rem; font-weight:700; margin:0 0 20px; color:var(--sf-text);">Contact &amp; Shipping</h2>
 
         <!-- Full Name -->
@@ -287,7 +304,7 @@
       </div>
 
       <!-- Payment method -->
-      <div style="margin-bottom:24px;">
+      <div class="co-card">
         <h2 style="font-size:1.1rem; font-weight:700; margin:0 0 14px; color:var(--sf-text);">Payment Method</h2>
         <div role="radiogroup" aria-label="Payment method" style="display:flex; flex-direction:column; gap:10px;">
           {#each availablePaymentMethods(store) as m (m.id)}
@@ -324,7 +341,7 @@
     <!-- Right: order summary (sticky on desktop) -->
     <div class="checkout-summary-col">
     <!-- Order summary -->
-    <div style="background:var(--sf-surface); border-radius:var(--sf-radius-lg); padding:24px; border:1px solid var(--sf-border); margin-top:0;">
+    <div class="co-card co-card--summary">
       <h2 style="font-size:1.1rem; font-weight:700; margin:0 0 16px; color:var(--sf-text);">Order Summary</h2>
       {#each $cart as item}
         <div style="display:flex; gap:10px; margin-bottom:12px; align-items:center;">
@@ -416,20 +433,54 @@
   :global(html[data-dark]) .pay-opt--on .pay-opt-dot { box-shadow: inset 0 0 0 3px #fff, inset 0 0 0 9px currentColor; }
 
   .checkout-page {
-    padding: 32px 0 48px;
+    padding: 20px 0 48px;
   }
+  .checkout-back {
+    display: inline-flex;
+    align-items: center;
+    gap: 4px;
+    margin: 0 0 12px -6px;
+    padding: 6px 12px 6px 6px;
+    border-radius: 999px;
+    color: var(--sf-muted);
+    font-size: 0.875rem;
+    font-weight: 600;
+    text-decoration: none;
+    -webkit-tap-highlight-color: transparent;
+    transition: color 0.15s ease, background-color 0.15s ease;
+  }
+  .checkout-back:hover,
+  .checkout-back:focus-visible { color: var(--sf-text); background: color-mix(in srgb, var(--sf-text) 6%, transparent); }
+  .checkout-back:active { transform: scale(0.97); }
   .checkout-title {
     font-size: 1.75rem;
     font-weight: 800;
-    margin: 0 0 32px;
+    margin: 0 0 24px;
     color: var(--sf-text);
   }
 
-  /* Mobile: stacked. Desktop: form left / summary right (380 px sticky). */
+  /* Cards: solid card colour (white in light themes) so they stand off the page background */
+  .co-card {
+    background: var(--sf-card-bg, #fff);
+    border: 1px solid var(--sf-border);
+    border-radius: var(--sf-radius-lg);
+    box-shadow: var(--sf-card-shadow, 0 1px 3px rgba(0, 0, 0, 0.08));
+    padding: 24px;
+    margin-bottom: 24px;
+  }
+  .co-card--summary { margin-bottom: 0; }
+  /* Payment options sit on the card, so match it */
+  .pay-opt:not(.pay-opt--on) { background: var(--sf-card-bg, #fff); }
+
+  /* Mobile: stacked with the order summary first. Desktop: form left / summary right (380 px sticky). */
   .checkout-cols {
     display: flex;
     flex-direction: column;
     gap: 24px;
+  }
+  @media (max-width: 1023px) {
+    .checkout-summary-col { order: -1; }
+    .co-card { padding: 20px; }
   }
   @media (min-width: 1024px) {
     .checkout-cols {

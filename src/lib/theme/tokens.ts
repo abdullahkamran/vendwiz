@@ -1,7 +1,7 @@
 /**
  * Storefront CSS custom-property token maps.
  *
- * Every theme defines all 20 --sf-* variables so that
+ * Every theme defines every --sf-* variable so that
  * getComputedStyle(document.documentElement) always returns a value for each one.
  * The server-side layout injects these as a <style> block in <head>.
  */
@@ -9,6 +9,8 @@
 export interface ThemeTokens {
   '--sf-bg': string;
   '--sf-surface': string;
+  /** Background of content cards (forms, summaries): white in light themes */
+  '--sf-card-bg': string;
   '--sf-text': string;
   '--sf-muted': string;
   '--sf-border': string;
@@ -37,6 +39,8 @@ export interface ThemeTokens {
 export interface DarkTokens {
   '--sf-bg': string;
   '--sf-surface': string;
+  /** Background of content cards (forms, summaries): white in light themes */
+  '--sf-card-bg': string;
   '--sf-text': string;
   '--sf-muted': string;
   '--sf-border': string;
@@ -48,6 +52,7 @@ export interface DarkTokens {
 const basic: ThemeTokens = {
   '--sf-bg': '#ffffff',
   '--sf-surface': '#f8f9fa',
+  '--sf-card-bg': '#ffffff',
   '--sf-text': '#212529',
   '--sf-muted': '#6c757d',
   '--sf-border': '#dee2e6',
@@ -76,6 +81,7 @@ const basic: ThemeTokens = {
 const basicDark: DarkTokens = {
   '--sf-bg': '#0d1117',
   '--sf-surface': '#161b22',
+  '--sf-card-bg': '#161b22',
   '--sf-text': '#e6edf3',
   '--sf-muted': '#8b949e',
   '--sf-border': '#30363d',
@@ -87,6 +93,7 @@ const basicDark: DarkTokens = {
 const minimal: ThemeTokens = {
   '--sf-bg': '#fafafa',
   '--sf-surface': '#ffffff',
+  '--sf-card-bg': '#ffffff',
   '--sf-text': '#111827',
   '--sf-muted': '#6b7280',
   '--sf-border': '#e5e7eb',
@@ -115,6 +122,7 @@ const minimal: ThemeTokens = {
 const minimalDark: DarkTokens = {
   '--sf-bg': '#0f0f0f',
   '--sf-surface': '#1a1a1a',
+  '--sf-card-bg': '#1a1a1a',
   '--sf-text': '#f9fafb',
   '--sf-muted': '#9ca3af',
   '--sf-border': '#374151',
@@ -126,6 +134,7 @@ const minimalDark: DarkTokens = {
 const bold: ThemeTokens = {
   '--sf-bg': '#0f172a',
   '--sf-surface': '#1e293b',
+  '--sf-card-bg': '#1e293b',
   '--sf-text': '#f1f5f9',
   '--sf-muted': '#94a3b8',
   '--sf-border': '#334155',
@@ -154,6 +163,7 @@ const bold: ThemeTokens = {
 const boldDark: DarkTokens = {
   '--sf-bg': '#040810',
   '--sf-surface': '#0f172a',
+  '--sf-card-bg': '#0f172a',
   '--sf-text': '#f8fafc',
   '--sf-muted': '#cbd5e1',
   '--sf-border': '#1e293b',
@@ -165,6 +175,7 @@ const boldDark: DarkTokens = {
 const playful: ThemeTokens = {
   '--sf-bg': '#fdf4ff',
   '--sf-surface': '#ffffff',
+  '--sf-card-bg': '#ffffff',
   '--sf-text': '#2d1b4e',
   '--sf-muted': '#7c6d8a',
   '--sf-border': '#e9d5ff',
@@ -193,6 +204,7 @@ const playful: ThemeTokens = {
 const playfulDark: DarkTokens = {
   '--sf-bg': '#1a0533',
   '--sf-surface': '#2d1b4e',
+  '--sf-card-bg': '#2d1b4e',
   '--sf-text': '#f5e6ff',
   '--sf-muted': '#c4b5fd',
   '--sf-border': '#5b21b6',
