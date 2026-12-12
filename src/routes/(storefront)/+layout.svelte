@@ -190,7 +190,19 @@
   // Desktop home page: the header sits transparent over the slideshow until the page is scrolled
   // (or the header is hovered / focused — see CSS), then turns solid.
   let scrolled = $state(false);
-  let overlayHeader = $derived(isDesktop && localPathname === '/' && !scrolled);
+  // Mobile too; the open search panel always gets the solid header.
+  let overlayHeader = $derived(localPathname === '/' && !scrolled && !searchOpen);
+  // Touch screens have no hover: tapping the header makes it solid, tapping elsewhere clears it
+  let headerEl = $state<HTMLElement | null>(null);
+  let headerRevealed = $state(false);
+  $effect(() => {
+    if (!overlayHeader) { headerRevealed = false; return; }
+    function onDown(e: PointerEvent) {
+      headerRevealed = !!headerEl?.contains(e.target as Node);
+    }
+    document.addEventListener('pointerdown', onDown);
+    return () => document.removeEventListener('pointerdown', onDown);
+  });
 
   // Close the mobile search panel whenever the route changes
   $effect(() => {
@@ -548,7 +560,8 @@
 </nav>
 
 <!-- Header: mobile (hamburger) or desktop (3-column grid) -->
-<header class="sf-header" class:sf-header--immersive={immersive} class:sf-header--overlay={overlayHeader} class:sf-header--bold={store.theme === 'bold'}>
+<header bind:this={headerEl} class="sf-header" class:sf-header--immersive={immersive} class:sf-header--overlay={overlayHeader}
+  class:sf-header--revealed={headerRevealed} class:sf-header--bold={store.theme === 'bold'}>
   {#if isDesktop}
     <!-- Desktop: 3-col grid — logo+nav left / brand centre / search+actions right.
          When theme===minimal the dhCentered variant puts search in the left column. -->
@@ -1294,7 +1307,7 @@
     z-index: 20;
     background: var(--sf-surface, #fff);
     border-bottom: 1px solid var(--sf-border, #dee2e6);
-    transition: background-color 0.35s ease, color 0.35s ease, border-color 0.35s ease;
+    transition: background-color 0.35s ease, color 0.35s ease, border-color 0.35s ease, box-shadow 0.35s ease;
   }
 
   /* Mobile header inner.
@@ -1481,35 +1494,36 @@
     .sf-dh-dropdown { transition: none; transform: none; }
   }
 
-  /* ── Desktop home: transparent header over the slideshow ──
+  /* ── Home (desktop and mobile): transparent header over the slideshow ──
      Items take the slideshow's text colour (readable on its background / dark image overlay in
-     both light and dark mode). Hovering or focusing anything in the header brings back the solid
-     theme background and normal item colours. */
+     both light and dark mode). Hovering or focusing anything in the header (desktop), or tapping it
+     (touch: .sf-header--revealed), brings back the solid theme background and normal item colours:
+     dark on light in light mode, light on dark in dark mode. Scrolling down does the same. */
   .sf-header--overlay {
     background: transparent;
     border-bottom-color: transparent;
   }
-  .sf-header--overlay:hover,
-  .sf-header--overlay:focus-within {
+  .sf-header--overlay:is(:hover, :focus-within, .sf-header--revealed) {
     background: var(--sf-surface, #fff);
     border-bottom-color: var(--sf-border, #dee2e6);
+    box-shadow: 0 2px 12px rgba(0, 0, 0, 0.08);
   }
-  .sf-header--overlay:not(:hover):not(:focus-within) :is(.sf-dh-navlink, .sf-icon-btn, .sf-cart-btn, .sf-logo-text, .sf-tagline) {
+  .sf-header--overlay:not(:hover):not(:focus-within):not(.sf-header--revealed) :is(.sf-dh-navlink, .sf-icon-btn, .sf-cart-btn, .sf-hamburger, .sf-logo-text, .sf-tagline) {
     color: var(--sf-hero-fg, #fff);
     text-shadow: 0 1px 3px rgba(0, 0, 0, 0.35);
   }
-  .sf-header--overlay:not(:hover):not(:focus-within) :is(.sf-icon-btn, .sf-cart-btn) svg {
+  .sf-header--overlay:not(:hover):not(:focus-within):not(.sf-header--revealed) :is(.sf-icon-btn, .sf-cart-btn, .sf-hamburger) svg {
     filter: drop-shadow(0 1px 2px rgba(0, 0, 0, 0.35));
   }
-  .sf-header--overlay:not(:hover):not(:focus-within) .sf-dh-navlink--active {
+  .sf-header--overlay:not(:hover):not(:focus-within):not(.sf-header--revealed) .sf-dh-navlink--active {
     border-bottom-color: var(--sf-hero-fg, #fff);
   }
-  .sf-header--overlay:not(:hover):not(:focus-within) .sf-dh-search-wrap--open {
+  .sf-header--overlay:not(:hover):not(:focus-within):not(.sf-header--revealed) .sf-dh-search-wrap--open {
     background: rgba(255, 255, 255, 0.14);
     border-color: rgba(255, 255, 255, 0.55);
   }
-  .sf-header--overlay:not(:hover):not(:focus-within) .sf-dh-search { color: var(--sf-hero-fg, #fff); }
-  .sf-header--overlay:not(:hover):not(:focus-within) .sf-dh-search::placeholder {
+  .sf-header--overlay:not(:hover):not(:focus-within):not(.sf-header--revealed) .sf-dh-search { color: var(--sf-hero-fg, #fff); }
+  .sf-header--overlay:not(:hover):not(:focus-within):not(.sf-header--revealed) .sf-dh-search::placeholder {
     color: var(--sf-hero-fg, #fff);
     opacity: 0.85;
   }

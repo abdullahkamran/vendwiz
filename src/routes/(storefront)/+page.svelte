@@ -218,6 +218,14 @@
     position: relative;
     min-height: 320px;
   }
+  /* Mobile: running up under the transparent header (72 px + 1 px border), content pushed down
+     to clear it */
+  @media (max-width: 1023px) {
+    .sf-hero { margin-top: -73px; }
+    .sf-hero-slides,
+    .sf-hero-slide--active { min-height: 393px; } /* 320 px visible below the header */
+    .sf-hero .sf-hero-content { padding-top: 121px; } /* 48 px + the header; beats the base rule below */
+  }
   /* Desktop: taller, and running up under the transparent header (104 px + 1 px border) */
   @media (min-width: 1024px) {
     .sf-hero {
