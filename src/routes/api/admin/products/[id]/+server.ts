@@ -121,13 +121,15 @@ export const PUT: RequestHandler = async ({ params, request, locals }) => {
     return json({ error: 'Sale price must be lower than the regular price.' }, { status: 400 });
   }
 
-  // Enforce slug uniqueness within the store, excluding this product's own row
-  const slugConflict = await db
-    .select({ id: products.id })
-    .from(products)
-    .where(and(eq(products.storeId, store.id), eq(products.slug, slug), ne(products.id, params.id)))
-    .limit(1)
-    .then((r) => r[0] ?? null);
+  // The slug is kept when editing (so shared links keep working); API callers may still set one.
+  const slugConflict = slug
+    ? await db
+        .select({ id: products.id })
+        .from(products)
+        .where(and(eq(products.storeId, store.id), eq(products.slug, slug), ne(products.id, params.id)))
+        .limit(1)
+        .then((r) => r[0] ?? null)
+    : null;
   if (slugConflict) {
     return json({ error: 'A product with this slug already exists in your store.' }, { status: 400 });
   }
@@ -142,7 +144,7 @@ export const PUT: RequestHandler = async ({ params, request, locals }) => {
         .update(products)
         .set({
           title,
-          slug,
+          ...(slug && { slug }),
           categoryId: categoryId ?? null,
           basePrice: String(basePrice),
           salePrice: salePrice != null ? String(salePrice) : null,

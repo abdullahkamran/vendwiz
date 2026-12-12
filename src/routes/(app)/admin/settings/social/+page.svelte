@@ -7,6 +7,8 @@
 	let whatsapp = $state(data.store.whatsapp ?? '');
 	let instagram = $state(data.store.instagram ?? '');
 	let facebook = $state(data.store.facebook ?? '');
+	let youtube = $state(data.store.youtube ?? '');
+	let tiktok = $state(data.store.tiktok ?? '');
 	let contactEmail = $state(data.store.contactEmail ?? '');
 	let contactPhone = $state(data.store.contactPhone ?? '');
 	// "Our Stores" rows; the footer section is hidden while this list is empty
@@ -70,6 +72,34 @@
 					bind:value={facebook}
 					class="w-full border border-[--color-border] rounded-lg px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-[--color-accent]"
 					placeholder="https://facebook.com/yourstore"
+				/>
+			</div>
+
+			<div>
+				<label class="block text-sm font-semibold text-[--color-text] mb-1" for="youtube">
+					YouTube URL <span class="font-normal text-[--color-text-muted]">(optional)</span>
+				</label>
+				<input
+					id="youtube"
+					name="youtube"
+					type="url"
+					bind:value={youtube}
+					class="w-full border border-[--color-border] rounded-lg px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-[--color-accent]"
+					placeholder="https://youtube.com/@yourstore"
+				/>
+			</div>
+
+			<div>
+				<label class="block text-sm font-semibold text-[--color-text] mb-1" for="tiktok">
+					TikTok URL <span class="font-normal text-[--color-text-muted]">(optional)</span>
+				</label>
+				<input
+					id="tiktok"
+					name="tiktok"
+					type="url"
+					bind:value={tiktok}
+					class="w-full border border-[--color-border] rounded-lg px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-[--color-accent]"
+					placeholder="https://tiktok.com/@yourstore"
 				/>
 			</div>
 

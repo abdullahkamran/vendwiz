@@ -9,7 +9,6 @@ export type ProductTab = 'basic' | 'images' | 'variants' | 'attributes' | 'inven
 
 export type ProductFormInput = {
 	title: string;
-	slug: string;
 	basePrice: number | null | undefined;
 	salePrice?: number | null | undefined;
 	stockQty: number | null | undefined;
@@ -21,7 +20,6 @@ export type ProductFormInput = {
 	reels?: Array<{ videoUrl: string }>;
 };
 
-const SLUG_RE = /^[a-z0-9-]+$/;
 const isBlank = (v: string | undefined | null) => !v || !v.trim();
 const isBadNumber = (n: number | null | undefined, min = 0) =>
 	n === null || n === undefined || Number.isNaN(n) || n < min;
@@ -36,11 +34,9 @@ export function isValidSizeChartUrl(url: string | undefined): boolean {
 }
 
 export function validateProductForm(input: ProductFormInput) {
-	const fields: Partial<Record<'title' | 'slug' | 'basePrice' | 'salePrice' | 'stockQty' | 'lowStockThreshold' | 'seoTitle' | 'seoDescription', string>> = {};
+	const fields: Partial<Record<'title' | 'basePrice' | 'salePrice' | 'stockQty' | 'lowStockThreshold' | 'seoTitle' | 'seoDescription', string>> = {};
 
 	if (isBlank(input.title)) fields.title = 'Title is required';
-	if (isBlank(input.slug)) fields.slug = 'Slug is required';
-	else if (!SLUG_RE.test(input.slug)) fields.slug = 'Use lowercase letters, numbers and hyphens only';
 	if (isBadNumber(input.basePrice)) fields.basePrice = 'Enter a valid price (0 or more)';
 	if (input.salePrice !== null && input.salePrice !== undefined) {
 		if (Number.isNaN(input.salePrice) || input.salePrice < 0) fields.salePrice = 'Enter a valid sale price (0 or more)';
@@ -56,7 +52,7 @@ export function validateProductForm(input: ProductFormInput) {
 	const reelsInvalid = (input.reels ?? []).some((r) => !parseVideoSource(r.videoUrl));
 
 	const tabs = new Set<ProductTab>();
-	if (fields.title || fields.slug || fields.basePrice || fields.salePrice) tabs.add('basic');
+	if (fields.title || fields.basePrice || fields.salePrice) tabs.add('basic');
 	if (variantsInvalid) tabs.add('variants');
 	if (attributesInvalid) tabs.add('attributes');
 	if (reelsInvalid) tabs.add('reels');

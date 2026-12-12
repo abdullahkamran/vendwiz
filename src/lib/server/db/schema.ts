@@ -99,6 +99,8 @@ export const stores = pgTable('stores', {
 	whatsapp: text('whatsapp'),
 	instagram: text('instagram'),
 	facebook: text('facebook'),
+	youtube: text('youtube'),
+	tiktok: text('tiktok'),
 	contactEmail: text('contact_email'),
 	contactPhone: text('contact_phone'),
 	// Physical shops listed under "Our Stores" in the storefront footer: [{ name, mapUrl }]
@@ -113,6 +115,12 @@ export const stores = pgTable('stores', {
 	// Shipping & taxes
 	shippingFee: numeric('shipping_fee', { precision: 10, scale: 2 }).notNull().default('0'),
 	freeShippingThreshold: numeric('free_shipping_threshold', { precision: 10, scale: 2 }),
+	// Extra shipping per item for large orders: when the cart holds more than perItemShippingMinItems
+	// items, perItemShippingFee is added for every item. Both null = off. See $lib/utils/shipping.
+	perItemShippingMinItems: integer('per_item_shipping_min_items'),
+	perItemShippingFee: numeric('per_item_shipping_fee', { precision: 10, scale: 2 }),
+	// Show the per-item rule to customers in the cart and at checkout
+	showPerItemShippingRule: boolean('show_per_item_shipping_rule').notNull().default(true),
 	taxRate: numeric('tax_rate', { precision: 5, scale: 4 }).notNull().default('0'), // 0.18 = 18%
 	taxLabel: text('tax_label').default('Tax'), // GST / VAT / Sales Tax
 	// Bank details shown to customers who choose bank transfer (all optional; blank = bank transfer off)

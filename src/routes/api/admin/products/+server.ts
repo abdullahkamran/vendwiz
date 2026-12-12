@@ -6,6 +6,7 @@ import { db } from '$lib/server/db';
 import { products, productVariants, productAttributes, productOptionGroups, productOptionValues, stores } from '$lib/server/db/schema';
 import { eq, and, ilike, count, desc } from 'drizzle-orm';
 import { productSchema } from '$lib/schemas/catalog';
+import { uniqueProductSlug, isUniqueViolation } from '$lib/server/productSlug';
 import { nanoid } from 'nanoid';
 
 async function getStoreForUser(userId: string) {
@@ -99,7 +100,6 @@ export const POST: RequestHandler = async ({ request, locals }) => {
 
   const {
     title,
-    slug,
     categoryId,
     basePrice,
     salePrice,
@@ -120,40 +120,41 @@ export const POST: RequestHandler = async ({ request, locals }) => {
     return json({ error: 'Sale price must be lower than the regular price.' }, { status: 400 });
   }
 
-  // Enforce slug uniqueness within the store
-  const slugConflict = await db
-    .select({ id: products.id })
-    .from(products)
-    .where(and(eq(products.storeId, store.id), eq(products.slug, slug)))
-    .limit(1)
-    .then((r) => r[0] ?? null);
-  if (slugConflict) {
-    return json({ error: 'A product with this slug already exists in your store.' }, { status: 400 });
-  }
-
   const id = nanoid();
 
-  const [product] = await db
-    .insert(products)
-    .values({
-      id,
-      storeId: store.id,
-      title,
-      slug,
-      categoryId: categoryId ?? null,
-      basePrice: String(basePrice),
-      salePrice: salePrice != null ? String(salePrice) : null,
-      description: description ?? null,
-      seoTitle: seoTitle ?? null,
-      seoDescription: seoDescription ?? null,
-      youtubeUrl: youtubeUrl || null,
-      isPublished,
-      // With variants, inventory is the combined stock of the variants, not a separate figure
-      stockQty: sumFirstGroupStock(variants) ?? stockQty,
-      lowStockThreshold,
-      images: images.map((img, i) => ({ url: img.url, alt: '', order: img.sortOrder ?? i }))
-    })
-    .returning();
+  // The URL slug is made from the title (owners never pick one). Retry if another product grabbed
+  // the same slug between the check and the insert.
+  let product!: typeof products.$inferSelect;
+  for (let attempt = 0; ; attempt++) {
+    const slug = await uniqueProductSlug(store.id, title);
+    try {
+      [product] = await db
+        .insert(products)
+        .values({
+          id,
+          storeId: store.id,
+          title,
+          slug,
+          categoryId: categoryId ?? null,
+          basePrice: String(basePrice),
+          salePrice: salePrice != null ? String(salePrice) : null,
+          description: description ?? null,
+          seoTitle: seoTitle ?? null,
+          seoDescription: seoDescription ?? null,
+          youtubeUrl: youtubeUrl || null,
+          isPublished,
+          // With variants, inventory is the combined stock of the variants, not a separate figure
+          stockQty: sumFirstGroupStock(variants) ?? stockQty,
+          lowStockThreshold,
+          images: images.map((img, i) => ({ url: img.url, alt: '', order: img.sortOrder ?? i }))
+        })
+        .returning();
+      break;
+    } catch (e) {
+      if (attempt < 3 && isUniqueViolation(e)) continue;
+      throw e;
+    }
+  }
 
   // Insert option groups, option values, and variants with correct optionValueIds
   // so the storefront matchedVariant derived store can find a match when a colour

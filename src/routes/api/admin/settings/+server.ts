@@ -19,6 +19,8 @@ type StoreUpdate = Partial<
 		| 'whatsapp'
 		| 'instagram'
 		| 'facebook'
+		| 'youtube'
+		| 'tiktok'
 		| 'contactEmail'
 		| 'contactPhone'
 		| 'announcementEnabled'
@@ -69,6 +71,8 @@ export const PUT: RequestHandler = async ({ request, locals }) => {
 	if ('whatsapp' in body) updates.whatsapp = body.whatsapp as string | null;
 	if ('instagram' in body) updates.instagram = body.instagram as string | null;
 	if ('facebook' in body) updates.facebook = body.facebook as string | null;
+	if ('youtube' in body) updates.youtube = body.youtube as string | null;
+	if ('tiktok' in body) updates.tiktok = body.tiktok as string | null;
 	if ('contactEmail' in body) updates.contactEmail = body.contactEmail as string | null;
 	if ('contactPhone' in body) updates.contactPhone = body.contactPhone as string | null;
 	if (typeof body.announcementEnabled === 'boolean') updates.announcementEnabled = body.announcementEnabled;

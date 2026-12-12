@@ -1,5 +1,6 @@
 import type { RequestHandler } from '@sveltejs/kit';
 import { json, error } from '@sveltejs/kit';
+import { shippingRulesFromStore } from '$lib/utils/shipping';
 
 export const GET: RequestHandler = async ({ locals }) => {
   if (!locals.store) {
@@ -8,10 +9,10 @@ export const GET: RequestHandler = async ({ locals }) => {
 
   const store = locals.store;
 
-  // Shipping config is stored directly on the stores row
+  // Shipping config is stored directly on the stores row. flatRate / freeShippingThreshold /
+  // perItemMinItems / perItemFee / showPerItemRule: see ShippingRules in $lib/utils/shipping.
   return json({
-    flatRate: Number(store.shippingFee ?? 0),
-    freeShippingThreshold: store.freeShippingThreshold ? Number(store.freeShippingThreshold) : null,
+    ...shippingRulesFromStore(store),
     taxRate: Number(store.taxRate ?? 0)
   });
 };

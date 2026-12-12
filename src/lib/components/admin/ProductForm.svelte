@@ -6,7 +6,7 @@
   import { parseVideoSource, videoThumb } from '$lib/utils/video';
   import { sumFirstGroupStock } from '$lib/utils/stock';
   import AttributesTable from './AttributesTable.svelte';
-  import { slugify } from '$lib/utils/slug';
+  import { productSlugBase } from '$lib/utils/slug';
 
   // Textarea DOM ref for the description field (used by markdown toolbar)
   let descriptionEl: HTMLTextAreaElement | null = $state(null);
@@ -86,7 +86,6 @@
 
   // Form state
   let title = $state(product?.title ?? '');
-  let slug = $state(product?.slug ?? '');
   let categoryId = $state(product?.categoryId ?? '');
   let basePrice = $state(Number(product?.basePrice ?? 0));
   // Optional sale price (empty = not on sale)
@@ -110,7 +109,6 @@
   );
   let attributes = $state<AttributeRow[]>(initialAttributes.map((a) => ({ ...a })));
 
-  let slugManuallyEdited = $state(!!product);
   let saving = $state(false);
   let saveError = $state('');
   let unsaved = $state(false);
@@ -128,22 +126,17 @@
 
   // Mark unsaved on any change
   $effect(() => {
-    title; slug; categoryId; basePrice; salePrice; description; isPublished; reels;
+    title; categoryId; basePrice; salePrice; description; isPublished; reels;
     stockQty; lowStockThreshold; seoTitle; seoDescription;
     unsaved = true;
   });
 
   function handleTitleInput(e: Event) {
     title = (e.target as HTMLInputElement).value;
-    if (!slugManuallyEdited) {
-      slug = slugify(title);
-    }
   }
 
-  function handleSlugInput(e: Event) {
-    slug = (e.target as HTMLInputElement).value;
-    slugManuallyEdited = true;
-  }
+  // Product address: made from the title when the product is first saved, then kept so links stay valid
+  let urlSlug = $derived(product?.slug || productSlugBase(title || 'product'));
 
   let metaTitleCount = $derived(seoTitle.length);
   let metaDescCount = $derived(seoDescription.length);
@@ -167,7 +160,7 @@
 
   let validation = $derived(
     validateProductForm({
-      title, slug, basePrice, salePrice, stockQty: effectiveStock, lowStockThreshold, seoTitle, seoDescription,
+      title, basePrice, salePrice, stockQty: effectiveStock, lowStockThreshold, seoTitle, seoDescription,
       variants, attributes, reels
     })
   );
@@ -185,7 +178,6 @@
     try {
       await onSave({
         title,
-        slug,
         categoryId: categoryId || null,
         basePrice,
         salePrice: salePrice ?? null,
@@ -254,21 +246,6 @@
             aria-invalid={showErrors && !!fe.title}
           />
           {#if showErrors && fe.title}<span class="field-error-msg">{fe.title}</span>{/if}
-        </div>
-
-        <div class="form-field">
-          <label for="f-slug">Slug <span class="required">*</span></label>
-          <input
-            id="f-slug"
-            type="text"
-            value={slug}
-            oninput={handleSlugInput}
-            placeholder="e.g. classic-white-t-shirt"
-            class:field-invalid={showErrors && fe.slug}
-            aria-invalid={showErrors && !!fe.slug}
-          />
-          {#if showErrors && fe.slug}<span class="field-error-msg">{fe.slug}</span>{/if}
-          <span class="field-hint">Lowercase, hyphens only. Must be unique within your store.</span>
         </div>
 
         <div class="form-row">
@@ -465,7 +442,7 @@
             <div class="seo-preview-label">Google Preview</div>
             <div class="seo-snippet">
               <div class="seo-title">{seoTitle || title || 'Page Title'}</div>
-              <div class="seo-url">yourstore.vendwiz.com/{slug || 'product-slug'}</div>
+              <div class="seo-url">yourstore.vendwiz.com/products/{urlSlug}</div>
               <div class="seo-desc">{seoDescription || description || 'No description set.'}</div>
             </div>
           </div>

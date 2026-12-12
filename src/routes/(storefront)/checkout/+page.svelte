@@ -1,4 +1,5 @@
 <script lang="ts">
+  import { calcShipping, perItemRuleNote, NO_SHIPPING, type ShippingRules } from '$lib/utils/shipping';
   import { mediaUrl } from '$lib/media';
   import { cart, cartDiscount } from '$lib/stores/cart';
   import { saveRecentOrder } from '$lib/stores/recentOrders';
@@ -14,9 +15,9 @@
   let store = $derived(data.store);
   let basePath = $derived(data.basePath ?? '');
 
-  let shippingFee = $state(0);
+  let shippingRules = $state<ShippingRules>(NO_SHIPPING);
   let taxRate = $state(0);
-  let freeShippingThreshold = $state<number | null>(null);
+  let freeShippingThreshold = $derived(shippingRules.freeShippingThreshold);
 
   onMount(async () => {
     if ($cart.length === 0) { goto(basePath || '/'); return; }
@@ -24,9 +25,9 @@
       const res = await fetch(`${basePath}/api/storefront/shipping-config`);
       if (res.ok) {
         const cfg = await res.json();
-        shippingFee = Number(cfg.flatRate) || 0;
-        taxRate = Number(cfg.taxRate) || 0;
-        freeShippingThreshold = cfg.freeShippingThreshold ? Number(cfg.freeShippingThreshold) : null;
+        const { taxRate: tax, ...rules } = cfg;
+        shippingRules = { ...NO_SHIPPING, ...rules };
+        taxRate = Number(tax) || 0;
       }
     } catch {
       // non-critical — totals default to zero
@@ -161,9 +162,10 @@
 
   let subtotal = $derived($cart.reduce((s, i) => s + i.price * i.quantity, 0));
   let discountAmount = $derived($cartDiscount?.amount ?? 0);
-  let effectiveShipping = $derived(
-    freeShippingThreshold !== null && subtotal >= freeShippingThreshold ? 0 : shippingFee
-  );
+  // Same calculation the checkout API charges (see $lib/utils/shipping)
+  let itemCount = $derived($cart.reduce((n, i) => n + i.quantity, 0));
+  let effectiveShipping = $derived(calcShipping(shippingRules, subtotal, itemCount).fee);
+  let perItemNote = $derived(perItemRuleNote(shippingRules, itemCount, subtotal, store.currencySymbol ?? ''));
   let taxAmount = $derived((subtotal - discountAmount) * taxRate);
   let total = $derived((subtotal - discountAmount) + taxAmount + effectiveShipping);
 </script>
@@ -357,6 +359,7 @@
             {#if freeShippingThreshold !== null && subtotal < freeShippingThreshold}
               <span style="font-size:0.7rem; display:block; color:var(--sf-muted);">Free over {store.currencySymbol} {freeShippingThreshold.toLocaleString()}</span>
             {/if}
+            {#if perItemNote}<span style="font-size:0.7rem; display:block; color:var(--sf-muted);">{perItemNote}</span>{/if}
           </span>
           <span style="color:var(--sf-text);">{effectiveShipping === 0 ? 'Free' : `${store.currencySymbol} ${effectiveShipping.toLocaleString()}`}</span>
         </div>

@@ -1,3 +1,4 @@
+import { fail } from '@sveltejs/kit';
 import { db } from '$lib/server/db';
 import { stores } from '$lib/server/db/schema';
 import { eq } from 'drizzle-orm';
@@ -27,9 +28,31 @@ export const actions: Actions = {
 			const taxRatePercent = taxRateStr ? parseFloat(taxRateStr) : 0;
 			const taxRate = taxRatePercent / 100;
 
+			// Per-item charge for large orders: both fields filled = on, both blank = off
+			const minItemsStr = (data.get('perItemShippingMinItems') as string)?.trim() ?? '';
+			const perItemFeeStr = (data.get('perItemShippingFee') as string)?.trim() ?? '';
+			let perItemShippingMinItems: number | null = null;
+			let perItemShippingFee: string | null = null;
+			if (minItemsStr || perItemFeeStr) {
+				const minItems = Number(minItemsStr);
+				const fee = Number(perItemFeeStr);
+				if (!minItemsStr || !Number.isInteger(minItems) || minItems < 0) {
+					return fail(400, { success: false, error: 'Enter the number of items (a whole number, 0 or more) for the per-item charge, or clear both fields to turn it off.' });
+				}
+				if (!perItemFeeStr || !Number.isFinite(fee) || fee <= 0) {
+					return fail(400, { success: false, error: 'Enter a per-item charge above 0, or clear both fields to turn it off.' });
+				}
+				perItemShippingMinItems = minItems;
+				perItemShippingFee = fee.toFixed(2);
+			}
+			const showPerItemShippingRule = data.get('showPerItemShippingRule') === 'on';
+
 			await updateStore({ ownerId: locals.user!.id }, {
 				shippingFee: shippingFee.toFixed(2),
 				freeShippingThreshold: freeShippingThreshold !== null ? freeShippingThreshold.toFixed(2) : null,
+				perItemShippingMinItems,
+				perItemShippingFee,
+				showPerItemShippingRule,
 				taxRate: taxRate.toFixed(4),
 				taxLabel
 			});

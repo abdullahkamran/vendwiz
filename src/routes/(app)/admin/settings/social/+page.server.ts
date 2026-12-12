@@ -19,6 +19,8 @@ export const actions: Actions = {
 		const whatsapp = (data.get('whatsapp') as string)?.trim() || null;
 		const instagram = (data.get('instagram') as string)?.trim() || null;
 		const facebook = (data.get('facebook') as string)?.trim() || null;
+		const youtube = (data.get('youtube') as string)?.trim() || null;
+		const tiktok = (data.get('tiktok') as string)?.trim() || null;
 		const contactEmail = (data.get('contactEmail') as string)?.trim() || null;
 		const contactPhone = (data.get('contactPhone') as string)?.trim() || null;
 
@@ -52,6 +54,8 @@ export const actions: Actions = {
 			whatsapp,
 			instagram,
 			facebook,
+			youtube,
+			tiktok,
 			contactEmail,
 			contactPhone,
 			storeLocations

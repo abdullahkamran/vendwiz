@@ -2,7 +2,7 @@ import { describe, it, expect } from 'vitest';
 import { validateProductForm, isValidSizeChartUrl, type ProductFormInput } from './productFormValidation';
 
 const ok: ProductFormInput = {
-	title: 'Mug', slug: 'mug', basePrice: 10, stockQty: 0, lowStockThreshold: 5,
+	title: 'Mug', basePrice: 10, stockQty: 0, lowStockThreshold: 5,
 	seoTitle: '', seoDescription: '', variants: [{ name: 'Size' }], attributes: [{ name: 'Material', value: 'Clay' }]
 };
 
@@ -10,9 +10,9 @@ describe('validateProductForm', () => {
 	it('accepts a valid form', () => {
 		expect(validateProductForm(ok).valid).toBe(true);
 	});
-	it('flags blank title, bad slug and bad price on the basic tab', () => {
-		const r = validateProductForm({ ...ok, title: ' ', slug: 'Bad Slug', basePrice: null });
-		expect(Object.keys(r.fields).sort()).toEqual(['basePrice', 'slug', 'title']);
+	it('flags blank title and bad price on the basic tab', () => {
+		const r = validateProductForm({ ...ok, title: ' ', basePrice: null });
+		expect(Object.keys(r.fields).sort()).toEqual(['basePrice', 'title']);
 		expect([...r.tabs]).toEqual(['basic']);
 	});
 	it('flags an unnamed variant (the reported bug)', () => {

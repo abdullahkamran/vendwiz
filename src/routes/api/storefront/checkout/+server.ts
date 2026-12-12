@@ -13,6 +13,7 @@ import { pickItemImage } from '$lib/utils/orderItemImage';
 import { hasBankDetails } from '$lib/paymentInfo';
 import { loadOptionImageRows } from '$lib/server/orderImages';
 import { syncProductStock } from '$lib/server/productStock';
+import { calcShipping, shippingRulesFromStore } from '$lib/utils/shipping';
 
 
 export const POST: RequestHandler = async ({ request, locals }) => {
@@ -43,10 +44,7 @@ export const POST: RequestHandler = async ({ request, locals }) => {
   }
 
   // Load shipping config from the store row (no separate shippingConfig table)
-  const flatRate = Number(locals.store.shippingFee ?? 0);
-  const freeThreshold = locals.store.freeShippingThreshold
-    ? Number(locals.store.freeShippingThreshold)
-    : null;
+  const shippingRules = shippingRulesFromStore(locals.store);
   const taxRate = Number(locals.store.taxRate ?? 0);
 
   // ── Server-side price enforcement ─────────────────────────────────────────
@@ -165,8 +163,9 @@ export const POST: RequestHandler = async ({ request, locals }) => {
   // Calculate subtotal from server-sourced prices — never item.price
   const subtotal = items.reduce((sum, item) => sum + getItemPrice(item) * item.quantity, 0);
 
-  // Shipping fee
-  const shippingFee = freeThreshold !== null && subtotal >= freeThreshold ? 0 : flatRate;
+  // Shipping fee: flat rate, plus the per-item charge for large orders; free over the threshold
+  const itemCount = items.reduce((sum, item) => sum + item.quantity, 0);
+  const shippingFee = calcShipping(shippingRules, subtotal, itemCount).fee;
 
   // Discount (computed before tax so tax applies to the post-discount subtotal)
   let discountAmount = 0;

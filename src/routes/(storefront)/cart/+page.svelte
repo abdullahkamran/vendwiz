@@ -1,4 +1,5 @@
 <script lang="ts">
+  import { calcShipping, perItemRuleNote, NO_SHIPPING, type ShippingRules } from '$lib/utils/shipping';
   import { mediaUrl } from '$lib/media';
   import { cart, cartDiscount, MAX_CART_QTY } from '$lib/stores/cart';
   import { onMount } from 'svelte';
@@ -51,18 +52,18 @@
   let discountCode = $state('');
   let discountMsg = $state('');
   let discountLoading = $state(false);
-  let shippingFee = $state(0);
+  let shippingRules = $state<ShippingRules>(NO_SHIPPING);
   let taxRate = $state(0);
-  let freeShippingThreshold = $state<number | null>(null);
+  let freeShippingThreshold = $derived(shippingRules.freeShippingThreshold);
 
   onMount(async () => {
     try {
       const res = await fetch(`${basePath}/api/storefront/shipping-config`);
       if (res.ok) {
         const cfg = await res.json();
-        shippingFee = Number(cfg.flatRate) || 0;
-        taxRate = Number(cfg.taxRate) || 0;
-        freeShippingThreshold = cfg.freeShippingThreshold ? Number(cfg.freeShippingThreshold) : null;
+        const { taxRate: tax, ...rules } = cfg;
+        shippingRules = { ...NO_SHIPPING, ...rules };
+        taxRate = Number(tax) || 0;
       }
     } catch {
       // non-critical
@@ -108,9 +109,10 @@
   }
 
   let subtotal = $derived($cart.reduce((sum, item) => sum + item.price * item.quantity, 0));
-  let effectiveShipping = $derived(
-    freeShippingThreshold !== null && subtotal >= freeShippingThreshold ? 0 : shippingFee
-  );
+  // Same calculation the checkout API charges (see $lib/utils/shipping)
+  let itemCount = $derived($cart.reduce((n, i) => n + i.quantity, 0));
+  let effectiveShipping = $derived(calcShipping(shippingRules, subtotal, itemCount).fee);
+  let perItemNote = $derived(perItemRuleNote(shippingRules, itemCount, subtotal, store.currencySymbol ?? ''));
   let discountAmount = $derived($cartDiscount?.amount ?? 0);
   let taxAmount = $derived((subtotal - discountAmount) * taxRate);
   let total = $derived((subtotal - discountAmount) + taxAmount + effectiveShipping);
@@ -250,6 +252,7 @@
                 {#if freeShippingThreshold !== null && subtotal < freeShippingThreshold}
                   <span class="cart-free-hint">Free over {store.currencySymbol} {freeShippingThreshold.toLocaleString()}</span>
                 {/if}
+                {#if perItemNote}<span class="cart-free-hint">{perItemNote}</span>{/if}
               </span>
               <span class="cart-line-val">{effectiveShipping === 0 ? 'Free' : `${store.currencySymbol} ${effectiveShipping.toLocaleString()}`}</span>
             </div>

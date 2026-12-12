@@ -64,7 +64,8 @@ export const productReelSchema = z.object({
 
 export const productSchema = z.object({
   title: z.string().min(1).max(200),
-  slug: z.string().min(1).max(200).regex(/^[a-z0-9-]+$/),
+  // Made from the title on create; kept on edit. Owners don't set it (see $lib/server/productSlug).
+  slug: z.string().min(1).max(200).regex(/^[a-z0-9-]+$/).optional(),
   categoryId: z.string().optional().nullable(),
   basePrice: z.number().min(0),
   // Optional sale price; must be lower than basePrice (checked by the API / admin form)

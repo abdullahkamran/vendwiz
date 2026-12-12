@@ -1,13 +1,22 @@
 <script lang="ts">
+  import { page } from '$app/stores';
   import { whatsappDigits } from '$lib/utils/phone';
+  import { storeChatMessage } from '$lib/utils/whatsapp';
 
   // Floating WhatsApp button (bottom-right). Hover shows "Need help? Chat with us"; clicking opens
-  // a small panel whose "Contact Us" card starts a WhatsApp chat with the store.
-  let { phone, raised = false }: { phone: string; raised?: boolean } = $props();
+  // a small panel whose "Contact Us" card starts a WhatsApp chat with the store, with an opening
+  // message filled in (naming the product when opened from a product page).
+  let { phone, storeName, raised = false }: { phone: string; storeName: string; raised?: boolean } = $props();
 
   let open = $state(false);
   let root = $state<HTMLElement | null>(null);
-  let chatUrl = $derived(`https://wa.me/${whatsappDigits(phone)}`);
+  let product = $derived.by(() => {
+    const p = $page.data?.product as { title?: string } | undefined;
+    return p?.title ? { title: p.title, url: $page.url.origin + $page.url.pathname } : null;
+  });
+  let chatUrl = $derived(
+    `https://wa.me/${whatsappDigits(phone)}?text=${encodeURIComponent(storeChatMessage(storeName, product))}`
+  );
 
   function onKey(e: KeyboardEvent) { if (e.key === 'Escape') open = false; }
   // Close on clicks outside. composedPath() still lists the button's icon even after the click

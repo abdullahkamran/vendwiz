@@ -35,6 +35,8 @@ export type EmailStore = BankFields & {
 	whatsapp?: string | null;
 	instagram?: string | null;
 	facebook?: string | null;
+	youtube?: string | null;
+	tiktok?: string | null;
 	contactEmail?: string | null;
 	contactPhone?: string | null;
 };
@@ -107,6 +109,12 @@ function socialUrl(base: string, value: string): string {
 	return `${base}/${v.replace(/^@/, '').replace(/^\/+/, '')}`;
 }
 
+// YouTube / TikTok profile links are "<site>/@handle"
+function handleUrl(base: string, value: string): string {
+	const v = value.trim();
+	return /^https?:\/\//i.test(v) ? v : `${base}/@${v.replace(/^@/, '')}`;
+}
+
 function socialLinks(store: EmailStore): Array<{ label: string; url: string }> {
 	const links: Array<{ label: string; url: string }> = [];
 	if (store.whatsapp) {
@@ -115,6 +123,8 @@ function socialLinks(store: EmailStore): Array<{ label: string; url: string }> {
 	}
 	if (store.instagram) links.push({ label: 'Instagram', url: socialUrl('https://instagram.com', store.instagram) });
 	if (store.facebook) links.push({ label: 'Facebook', url: socialUrl('https://facebook.com', store.facebook) });
+	if (store.youtube) links.push({ label: 'YouTube', url: handleUrl('https://youtube.com', store.youtube) });
+	if (store.tiktok) links.push({ label: 'TikTok', url: handleUrl('https://tiktok.com', store.tiktok) });
 	return links;
 }
 
