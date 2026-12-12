@@ -1800,11 +1800,14 @@
     transition: background-color 0.35s ease, color 0.35s ease, border-color 0.35s ease;
   }
 
-  /* Mobile: brand centred on top, link columns in a 2-col grid below */
+  /* Mobile: brand on top at the left, lined up with the left link column; link columns in a 2-col
+     grid below. One spacing (--sf-footer-gap) between every section: logo → columns, Our Stores →
+     Customer Care, Customer Care → Follow Us. */
   .sf-footer-inner {
+    --sf-footer-gap: 28px;
     display: grid;
     grid-template-columns: repeat(2, minmax(0, 1fr));
-    gap: 28px 24px;
+    gap: var(--sf-footer-gap) 24px;
     padding-bottom: 32px;
   }
   /* Mobile: Our Stores and Customer Care stack in the left column, Information fills the right,
@@ -1817,9 +1820,11 @@
     grid-row: 1;
     display: flex;
     flex-direction: column;
-    align-items: center;
-    text-align: center;
+    align-items: flex-start;
+    text-align: left;
     gap: 14px;
+    padding-bottom: var(--sf-footer-gap);
+    border-bottom: 1px solid var(--sf-border, #dee2e6); /* separates the brand from the link columns */
   }
   /* Desktop: brand + 2 or 3 link columns (Our Stores only when the owner lists some) */
   @media (min-width: 1024px) {
@@ -1832,8 +1837,8 @@
     .sf-footer-brand-col {
       grid-column: auto;
       grid-row: auto;
-      align-items: flex-start;
-      text-align: left;
+      padding-bottom: 0;
+      border-bottom: 0;
     }
     .sf-footer-col--stores,
     .sf-footer-col--info,
@@ -1842,10 +1847,12 @@
 
   .sf-footer-brand-link { text-decoration: none; display: inline-flex; }
   .sf-footer-brand-logo {
-    height: 72px;
+    display: block;
+    height: 60px;
     width: auto;
-    max-width: 240px;
+    max-width: 220px;
     object-fit: contain;
+    object-position: left center; /* a wide logo hugs the left edge, in line with the columns */
   }
   @media (min-width: 1024px) {
     .sf-footer-brand-logo { height: 88px; max-width: 300px; }
@@ -1858,7 +1865,9 @@
   }
   .sf-follow { display: flex; flex-direction: column; gap: 10px; }
   /* "Follow Us" sits under the Customer Care links */
-  .sf-footer-heading.sf-footer-follow { margin: 28px 0 2px; } /* beats the plain heading margin below */
+  /* Section gap minus the column's own 10px gap, so Follow Us is spaced like every other section
+     (beats the plain heading margin below) */
+  .sf-footer-heading.sf-footer-follow { margin: calc(var(--sf-footer-gap, 28px) - 10px) 0 2px; }
 
   .sf-footer-social {
     display: flex;
