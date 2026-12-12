@@ -3,22 +3,106 @@
 	import { onMount } from 'svelte';
 	import { goto } from '$app/navigation';
 	import ConfirmDialog from '$lib/components/admin/ConfirmDialog.svelte';
+	import Stepper, { type Step } from '$lib/components/admin/Stepper.svelte';
+	import StepGuide from '$lib/components/admin/StepGuide.svelte';
+	import type { LayoutData } from './$types';
 
-	let { children }: { children: any } = $props();
+	let { data, children }: { data: LayoutData; children: any } = $props();
 
-	const tabs = [
-		{ href: '/admin/settings', label: 'General', exact: true },
-		{ href: '/admin/settings/social', label: 'Social' },
-		{ href: '/admin/settings/policies', label: 'Policies' },
-		{ href: '/admin/settings/announcement', label: 'Announcement' },
-		{ href: '/admin/settings/payments', label: 'Payments' },
-		{ href: '/admin/settings/shipping', label: 'Shipping & Tax' }
+	// Each settings page is one step, saved on its own. Only General is required.
+	const sections = [
+		{
+			key: 'general',
+			href: '/admin/settings',
+			label: 'General',
+			exact: true,
+			optional: false,
+			title: 'Store details and look',
+			description:
+				'Set your store name, currency, logo and colours. These appear on every page of your storefront, and the SEO fields control how your store looks in Google results.',
+			tips: ['Upload a logo and pick a theme so the store feels like your brand.']
+		},
+		{
+			key: 'social',
+			href: '/admin/settings/social',
+			label: 'Social',
+			optional: true,
+			title: 'Contact and social links',
+			description:
+				'Add your WhatsApp number, contact details and social media pages. Customers see them in your storefront footer and can reach you with one tap.',
+			tips: ['Have a physical shop? Add it under “Our Stores” with a map link.']
+		},
+		{
+			key: 'policies',
+			href: '/admin/settings/policies',
+			label: 'Policies',
+			optional: true,
+			title: 'About Us and store policies',
+			description:
+				'Write the pages customers check before buying: your About Us story, returns, shipping, terms, FAQ and privacy. Each one gets its own page linked from your storefront.',
+			tips: ['Go through them one at a time below. Each page is saved separately.']
+		},
+		{
+			key: 'announcement',
+			href: '/admin/settings/announcement',
+			label: 'Announcement',
+			optional: true,
+			title: 'Announcement bar and slideshow',
+			description:
+				'Show a short message across the top of every page, such as “Free delivery this week”, and add large slideshow images to your home page.',
+			tips: []
+		},
+		{
+			key: 'payments',
+			href: '/admin/settings/payments',
+			label: 'Payments',
+			optional: true,
+			title: 'How customers pay',
+			description:
+				'Cash on delivery is always available. Add your bank details to also let customers pay by bank transfer; they are shown at checkout and in the order confirmation.',
+			tips: []
+		},
+		{
+			key: 'shipping',
+			href: '/admin/settings/shipping',
+			label: 'Shipping & Tax',
+			optional: true,
+			title: 'Delivery charges and tax',
+			description:
+				'Set the delivery fee added to each order, an optional order amount for free delivery, and any tax. Customers see these in the cart and at checkout.',
+			tips: ['Use the order total preview at the bottom to check what customers will pay.']
+		},
+		{
+			key: 'domain',
+			href: '/admin/settings/domain',
+			label: 'Domain',
+			optional: true,
+			title: 'Your own web address',
+			description:
+				'Connect a domain you own, like www.yourshop.com, so customers can visit your store at your own address. Your free store address keeps working too.',
+			tips: []
+		}
 	];
 
 	function isActive(href: string, exact: boolean = false) {
 		if (exact) return $page.url.pathname === href;
 		return $page.url.pathname.startsWith(href);
 	}
+
+	let currentIndex = $derived(Math.max(0, sections.findIndex((s) => isActive(s.href, s.exact))));
+	let current = $derived(sections[currentIndex]);
+	let prev = $derived(currentIndex > 0 ? sections[currentIndex - 1] : null);
+	let next = $derived(currentIndex < sections.length - 1 ? sections[currentIndex + 1] : null);
+
+	let steps = $derived<Step[]>(
+		sections.map((s) => ({
+			key: s.key,
+			label: s.label,
+			optional: s.optional,
+			href: s.href,
+			status: data.setupDone[s.key] ? 'done' : 'todo'
+		}))
+	);
 
 	let dirty = $state(false);
 	let pendingHref = $state<string | null>(null);
@@ -37,9 +121,9 @@
 		dirty = false;
 	}
 
-	function handleTabClick(e: MouseEvent, href: string, exact: boolean = false) {
+	function handleNavClick(e: MouseEvent, href: string) {
 		if (!dirty) return;
-		if (isActive(href, exact)) return;
+		if ($page.url.pathname === href) return;
 		// Hold the click and ask first (dialog below)
 		e.preventDefault();
 		pendingHref = href;
@@ -56,34 +140,64 @@
 	});
 </script>
 
-<div class="max-w-[700px]">
-	<h1 class="text-2xl font-bold text-[--color-text] mb-6">Store Settings</h1>
+<div class="max-w-[760px]">
+	<h1 class="text-2xl font-bold text-[--color-text] mb-1">Store Settings</h1>
+	<p class="text-sm text-[--color-text-muted] mb-5">
+		Work through each step to set up your store. Only the first step is required; you can come back to any step at
+		any time.
+	</p>
 
-	<!-- Settings sub-nav -->
-	<div class="flex gap-1 mb-6 border-b border-[--color-border]">
-		{#each tabs as tab}
-			<a
-				href={tab.href}
-				onclick={(e) => handleTabClick(e, tab.href, tab.exact)}
-				class="px-4 py-2 text-sm font-medium border-b-2 transition-colors -mb-px {isActive(tab.href, tab.exact)
-					? 'border-[--color-accent] text-[--color-accent]'
-					: 'border-transparent text-[--color-text-muted] hover:text-[--color-text]'}"
-			>
-				{tab.label}
-			</a>
-		{/each}
+	<div class="border border-[--color-border] rounded-xl overflow-hidden mb-5 bg-[--color-surface]">
+		<Stepper
+			{steps}
+			current={current.key}
+			label="Settings steps"
+			onlinkclick={(e, step) => step.href && handleNavClick(e, step.href)}
+		/>
+	</div>
+
+	<div class="mb-5">
+		<StepGuide
+			number={currentIndex + 1}
+			total={sections.length}
+			title={current.title}
+			optional={current.optional}
+			description={current.description}
+			tips={current.tips}
+		/>
 	</div>
 
 	<!-- oninput/onchange marks the form dirty; onsubmit clears it -->
 	<div oninput={markDirty} onchange={markDirty} onsubmit={clearDirty}>
 		{@render children()}
 	</div>
+
+	<!-- Step navigation: each page saves with its own button above, these just move between steps -->
+	<div class="flex items-center gap-3 mt-6 pt-4 border-t border-[--color-border]">
+		{#if prev}
+			<a
+				href={prev.href}
+				onclick={(e) => handleNavClick(e, prev.href)}
+				class="text-sm px-3 py-2 rounded-lg text-[--color-text-muted] hover:text-[--color-text] hover:bg-gray-100"
+			>
+				&larr; {prev.label}
+			</a>
+		{/if}
+		<span class="flex-1"></span>
+		{#if next}
+			<a href={next.href} onclick={(e) => handleNavClick(e, next.href)} class="btn btn-secondary">
+				{data.setupDone[current.key] ? 'Next' : current.optional ? 'Skip to' : 'Next'}: {next.label} &rarr;
+			</a>
+		{:else}
+			<a href="/admin" class="btn btn-secondary">Finish &rarr;</a>
+		{/if}
+	</div>
 </div>
 
 <ConfirmDialog
 	open={pendingHref !== null}
-	title="Leave this page?"
-	message="You have unsaved changes. If you leave now, they will be lost."
+	title="Leave this step?"
+	message="You have unsaved changes. If you leave now, they will be lost. Save first with the button on this page."
 	confirmLabel="Leave without saving"
 	cancelLabel="Keep editing"
 	variant="danger"
