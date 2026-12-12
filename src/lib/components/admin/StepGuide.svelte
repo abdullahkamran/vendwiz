@@ -58,132 +58,208 @@
 </script>
 
 <div class="guide" style="--tone: {tone}">
-  <div class="badge" aria-hidden="true">
-    <svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
-      <path d={ICONS[icon]} />
-    </svg>
-  </div>
-  <div class="body">
-    <div class="eyebrow">
-      <span class="count">Step {number} of {total}</span>
-      <span class="tag" class:opt={optional}>{optional ? 'Optional · you can skip this' : 'Required'}</span>
+  <div class="head">
+    <div class="badge" aria-hidden="true">
+      <svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round">
+        <path d={ICONS[icon]} />
+      </svg>
     </div>
-    <h2>{title}</h2>
-    <p class="desc">{description}</p>
-    {#if tips.length}
+    <div class="head-text">
+      <div class="meta">
+        <span class="count">Step {number} of {total}</span>
+        <span class="tag" class:opt={optional}>{optional ? 'Optional' : 'Required'}</span>
+      </div>
+      <h2>{title}</h2>
+    </div>
+    <!-- Mini progress: one segment per step, filled up to this one -->
+    <div class="segments" aria-hidden="true">
+      {#each Array(total) as _, i}
+        <span class="seg" class:on={i < number} class:now={i === number - 1}></span>
+      {/each}
+    </div>
+  </div>
+
+  <p class="desc">{description}</p>
+
+  {#if tips.length}
+    <div class="tips">
+      <p class="tips-title">
+        <svg viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M9 18h6M10 22h4M12 2a7 7 0 0 0-4 12.7V17h8v-2.3A7 7 0 0 0 12 2z" /></svg>
+        Tips
+      </p>
       <ul>
         {#each tips as tip}
           <li>
-            <svg viewBox="0 0 20 20" width="14" height="14" aria-hidden="true"><path d="M4 10.5l4 4 8-9" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" /></svg>
+            <span class="check" aria-hidden="true">
+              <svg viewBox="0 0 20 20" width="10" height="10"><path d="M4 10.5l4 4 8-9" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round" /></svg>
+            </span>
             <span>{tip}</span>
           </li>
         {/each}
       </ul>
-    {/if}
-    {@render children?.()}
-  </div>
+    </div>
+  {/if}
+
+  {#if optional}
+    <p class="skip-note">You can skip this step and come back to it any time.</p>
+  {/if}
+
+  {@render children?.()}
 </div>
 
 <style>
   .guide {
     position: relative;
-    display: flex;
-    gap: 1rem;
-    padding: 1.1rem 1.2rem;
-    border-radius: 14px;
-    border: 1px solid color-mix(in srgb, var(--tone) 22%, transparent);
+    padding: 1.15rem 1.25rem 1.1rem;
+    border-radius: 16px;
+    border: 1px solid #e8ebef;
     background:
-      radial-gradient(120% 140% at 100% 0%, color-mix(in srgb, var(--tone) 14%, transparent) 0%, transparent 55%),
-      linear-gradient(135deg, color-mix(in srgb, var(--tone) 7%, #fff) 0%, #fff 70%);
-    overflow: hidden;
+      radial-gradient(420px 160px at 100% 0%, color-mix(in srgb, var(--tone) 9%, transparent), transparent 70%),
+      #fff;
+    box-shadow:
+      0 1px 2px rgba(16, 24, 40, 0.04),
+      0 10px 28px -16px rgba(16, 24, 40, 0.12);
     animation: enter 0.35s cubic-bezier(0.22, 1, 0.36, 1);
   }
-  /* Coloured strip along the left edge */
-  .guide::before {
-    content: '';
-    position: absolute;
-    left: 0;
-    top: 0;
-    bottom: 0;
-    width: 4px;
-    background: linear-gradient(180deg, var(--tone), color-mix(in srgb, var(--tone) 45%, #fff));
-  }
 
+  .head {
+    display: flex;
+    align-items: center;
+    gap: 0.85rem;
+  }
   .badge {
     width: 44px;
     height: 44px;
     flex-shrink: 0;
-    border-radius: 12px;
+    border-radius: 13px;
     display: grid;
     place-items: center;
-    color: #fff;
-    background: linear-gradient(135deg, var(--tone), color-mix(in srgb, var(--tone) 65%, #000));
+    color: var(--tone);
+    background: color-mix(in srgb, var(--tone) 11%, #fff);
+    border: 1px solid color-mix(in srgb, var(--tone) 18%, #fff);
   }
-
-  .body {
+  .head-text {
+    flex: 1;
     min-width: 0;
   }
-  .eyebrow {
+  .meta {
     display: flex;
-    flex-wrap: wrap;
     align-items: center;
+    flex-wrap: wrap;
     gap: 0.45rem;
-    margin-bottom: 0.25rem;
+    margin-bottom: 0.15rem;
   }
   .count {
     font-size: 0.7rem;
-    font-weight: 700;
+    font-weight: 600;
+    letter-spacing: 0.04em;
     text-transform: uppercase;
-    letter-spacing: 0.06em;
-    color: var(--tone);
+    color: var(--color-text-muted, #6b7280);
   }
   .tag {
-    font-size: 0.68rem;
+    font-size: 0.66rem;
     font-weight: 600;
-    padding: 2px 9px;
+    padding: 1px 8px;
     border-radius: 999px;
-    background: #fde8e8;
+    background: #fef2f2;
     color: #b42318;
   }
   .tag.opt {
-    background: color-mix(in srgb, var(--tone) 12%, #fff);
-    color: color-mix(in srgb, var(--tone) 80%, #000);
+    background: #f2f4f7;
+    color: #475467;
   }
   h2 {
     margin: 0;
-    font-size: 1.1rem;
+    font-size: 1.08rem;
     font-weight: 700;
+    letter-spacing: -0.01em;
     color: var(--color-text);
   }
+
+  .segments {
+    display: flex;
+    gap: 3px;
+    align-self: flex-start;
+    margin-top: 0.35rem;
+  }
+  .seg {
+    width: 14px;
+    height: 4px;
+    border-radius: 999px;
+    background: #e5e7eb;
+    transition: background 0.3s;
+  }
+  .seg.on {
+    background: color-mix(in srgb, var(--tone) 45%, #fff);
+  }
+  .seg.now {
+    width: 22px;
+    background: var(--tone);
+  }
+
   .desc {
-    margin: 0.35rem 0 0;
-    font-size: 0.87rem;
-    line-height: 1.55;
-    color: #374151;
+    margin: 0.8rem 0 0;
+    font-size: 0.875rem;
+    line-height: 1.6;
+    color: #475467;
+  }
+
+  .tips {
+    margin-top: 0.85rem;
+    padding: 0.7rem 0.85rem;
+    border-radius: 12px;
+    background: #f8faf9;
+    border: 1px solid #eef1ef;
+  }
+  .tips-title {
+    display: flex;
+    align-items: center;
+    gap: 0.35rem;
+    margin: 0 0 0.4rem;
+    font-size: 0.72rem;
+    font-weight: 700;
+    letter-spacing: 0.04em;
+    text-transform: uppercase;
+    color: #667085;
   }
   ul {
-    margin: 0.7rem 0 0;
-    padding: 0.55rem 0.75rem;
+    margin: 0;
+    padding: 0;
     list-style: none;
     display: flex;
     flex-direction: column;
-    gap: 0.3rem;
-    border-radius: 10px;
-    background: rgba(255, 255, 255, 0.75);
-    border: 1px dashed color-mix(in srgb, var(--tone) 30%, transparent);
+    gap: 0.35rem;
   }
   li {
     display: flex;
-    gap: 0.45rem;
+    gap: 0.5rem;
     align-items: flex-start;
     font-size: 0.8rem;
-    line-height: 1.45;
-    color: #4b5563;
+    line-height: 1.5;
+    color: #475467;
   }
-  li svg {
+  .check {
     flex-shrink: 0;
-    margin-top: 2px;
+    width: 16px;
+    height: 16px;
+    margin-top: 1px;
+    border-radius: 50%;
+    display: grid;
+    place-items: center;
     color: var(--tone);
+    background: color-mix(in srgb, var(--tone) 14%, #fff);
+  }
+
+  .skip-note {
+    margin: 0.7rem 0 0;
+    font-size: 0.76rem;
+    color: #98a2b3;
+  }
+
+  @media (max-width: 520px) {
+    .segments {
+      display: none;
+    }
   }
 
   @keyframes enter {
