@@ -32,8 +32,10 @@
   let initialised = $state(false);
 
   let activeIndex = $state(0);
-  // Every reel starts muted; once the shopper unmutes, later reels follow their choice
-  let muted = $state(true);
+  // Reels play with sound unless the shopper mutes them (later reels follow their choice). If the
+  // browser refuses sound because the page has not been tapped yet, the player reports it and the
+  // reel plays muted until the shopper taps the mute button.
+  let muted = $state(false);
   let paused = $state(false);
 
   // Playback position of the reel on screen, for the progress bar
@@ -192,16 +194,18 @@
       {@const p = reel.product}
       {@const isActive = i === activeIndex}
       <section class="reel" data-reel-index={i} aria-label="{p.title} video">
-        <!-- Only the reel on screen gets a live player; the rest show a thumbnail -->
+        <!-- The reel on screen gets a live player and the next one is preloaded; the rest show a thumbnail -->
         <VideoPlayer
           bind:this={players[reel.id]}
           source={reel.source}
           title="{p.title} video"
           active={isActive}
+          preload={i === activeIndex + 1}
           {muted}
           paused={isActive && paused}
           onTogglePause={() => (paused = !paused)}
           {onProgress}
+          onSoundBlocked={() => (muted = true)}
         />
 
         <!-- Mute toggle -->

@@ -1,5 +1,7 @@
 <script lang="ts">
   import { goto } from '$app/navigation';
+  import { scale } from 'svelte/transition';
+  import { cubicOut } from 'svelte/easing';
   import { cart, MAX_CART_QTY } from '$lib/stores/cart';
   import { cartDrawerOpen } from '$lib/stores/ui';
   import Seo from '$lib/components/storefront/Seo.svelte';
@@ -51,6 +53,64 @@
     inStockOnly = f.inStockOnly;
     onSaleOnly = f.onSaleOnly;
     sort = f.sort;
+  });
+
+  // ── Sort menu: custom listbox (a native <select> popup can't be styled) ──
+  const SORT_OPTIONS = [
+    { value: 'newest', label: 'Newest', icon: 'new' },
+    { value: 'price_asc', label: 'Price: Low to High', icon: 'up' },
+    { value: 'price_desc', label: 'Price: High to Low', icon: 'down' },
+    { value: 'az', label: 'Name: A–Z', icon: 'az' },
+    { value: 'za', label: 'Name: Z–A', icon: 'za' }
+  ] as const;
+  let currentSort = $derived(SORT_OPTIONS.find((o) => o.value === sort) ?? SORT_OPTIONS[0]);
+  let sortOpen = $state(false);
+  let sortFocus = $state(-1);
+  let sortWrapEl = $state<HTMLDivElement | null>(null);
+  let sortMenuEl = $state<HTMLUListElement | null>(null);
+
+  function openSort() {
+    sortOpen = true;
+    sortFocus = SORT_OPTIONS.findIndex((o) => o.value === sort);
+    setTimeout(() => sortMenuEl?.focus(), 0);
+  }
+  function closeSort(refocus = false) {
+    sortOpen = false;
+    if (refocus) sortWrapEl?.querySelector<HTMLButtonElement>('.products-sort-btn')?.focus();
+  }
+  function pickSort(value: string) {
+    closeSort(true);
+    if (value === sort) return;
+    sort = value as typeof sort;
+    applyFilters();
+  }
+  function onSortButtonKey(e: KeyboardEvent) {
+    if (!sortOpen && (e.key === 'ArrowDown' || e.key === 'ArrowUp')) {
+      e.preventDefault();
+      openSort();
+    }
+  }
+  function onSortMenuKey(e: KeyboardEvent) {
+    const n = SORT_OPTIONS.length;
+    if (e.key === 'ArrowDown') { e.preventDefault(); sortFocus = (sortFocus + 1) % n; }
+    else if (e.key === 'ArrowUp') { e.preventDefault(); sortFocus = (sortFocus - 1 + n) % n; }
+    else if (e.key === 'Home') { e.preventDefault(); sortFocus = 0; }
+    else if (e.key === 'End') { e.preventDefault(); sortFocus = n - 1; }
+    else if (e.key === 'Enter' || e.key === ' ') {
+      e.preventDefault();
+      if (sortFocus >= 0) pickSort(SORT_OPTIONS[sortFocus].value);
+    } else if (e.key === 'Escape' || e.key === 'Tab') {
+      closeSort(e.key === 'Escape');
+    }
+  }
+  // Close when tapping / clicking anywhere outside the menu
+  $effect(() => {
+    if (!sortOpen) return;
+    function onDown(e: PointerEvent) {
+      if (sortWrapEl && !sortWrapEl.contains(e.target as Node)) closeSort();
+    }
+    document.addEventListener('pointerdown', onDown);
+    return () => document.removeEventListener('pointerdown', onDown);
   });
 
   // Filter bottom sheet state (AC-6)
@@ -291,16 +351,69 @@
           Filters
           {#if activeFiltersCount > 0}<span class="filter-count-badge">{activeFiltersCount}</span>{/if}
         </button>
-        <label class="products-sort-wrap">
-          <span class="products-sort-label">Sort by</span>
-          <select bind:value={sort} onchange={() => applyFilters()} class="products-sort">
-            <option value="newest">Newest</option>
-            <option value="price_asc">Price: Low to High</option>
-            <option value="price_desc">Price: High to Low</option>
-            <option value="az">Name: A–Z</option>
-            <option value="za">Name: Z–A</option>
-          </select>
-        </label>
+        <div class="products-sort-wrap" class:products-sort-wrap--open={sortOpen} bind:this={sortWrapEl}>
+          <button
+            type="button"
+            class="products-sort-btn"
+            aria-haspopup="listbox"
+            aria-expanded={sortOpen}
+            onclick={() => (sortOpen ? closeSort() : openSort())}
+            onkeydown={onSortButtonKey}
+          >
+            <span class="products-sort-label">Sort by</span>
+            <span class="products-sort-value">{currentSort.label}</span>
+            <svg class="products-sort-caret" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+              <path d="m6 9 6 6 6-6"/>
+            </svg>
+          </button>
+          {#if sortOpen}
+            <ul
+              class="sort-menu"
+              role="listbox"
+              aria-label="Sort products"
+              tabindex="-1"
+              aria-activedescendant={sortFocus >= 0 ? `sort-opt-${sortFocus}` : undefined}
+              bind:this={sortMenuEl}
+              onkeydown={onSortMenuKey}
+              transition:scale={{ duration: 160, start: 0.94, opacity: 0, easing: cubicOut }}
+            >
+              {#each SORT_OPTIONS as opt, i (opt.value)}
+                <!-- Keyboard is handled by the listbox (arrow keys + Enter) -->
+                <!-- svelte-ignore a11y_click_events_have_key_events -->
+                <li
+                  id="sort-opt-{i}"
+                  role="option"
+                  aria-selected={sort === opt.value}
+                  class="sort-option"
+                  class:sort-option--selected={sort === opt.value}
+                  class:sort-option--focused={sortFocus === i}
+                  onclick={() => pickSort(opt.value)}
+                  onpointerenter={() => (sortFocus = i)}
+                >
+                  <span class="sort-option-icon" aria-hidden="true">
+                    <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                      {#if opt.icon === 'new'}
+                        <path d="M12 3v3M12 18v3M3 12h3M18 12h3M5.6 5.6l2.1 2.1M16.3 16.3l2.1 2.1M5.6 18.4l2.1-2.1M16.3 7.7l2.1-2.1"/>
+                      {:else if opt.icon === 'up'}
+                        <path d="M3 17l6-6 4 4 8-8"/><path d="M14 7h7v7"/>
+                      {:else if opt.icon === 'down'}
+                        <path d="M3 7l6 6 4-4 8 8"/><path d="M14 17h7v-7"/>
+                      {:else if opt.icon === 'az'}
+                        <path d="M4 18 7.5 7 11 18M5.2 14.5h4.6"/><path d="M14 7h6l-6 11h6"/>
+                      {:else}
+                        <path d="M14 18 17.5 7 21 18M15.2 14.5h4.6"/><path d="M4 7h6L4 18h6"/>
+                      {/if}
+                    </svg>
+                  </span>
+                  <span class="sort-option-text">{opt.label}</span>
+                  <svg class="sort-option-check" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                    <path d="M5 12.5 10 17.5 19 7"/>
+                  </svg>
+                </li>
+              {/each}
+            </ul>
+          {/if}
+        </div>
       </div>
     </div>
 
@@ -691,54 +804,118 @@
     align-items: center;
     justify-content: center;
   }
-  /* Sort: "Sort by" label inside a pill with the select, custom chevron */
+  /* Sort: "Sort by" + current choice in a pill; opens a custom menu card below */
   .products-sort-wrap {
     position: relative;
     flex: 1;
+    min-width: 0;
+  }
+  .products-sort-btn {
+    width: 100%;
+    height: 42px;
     display: flex;
     align-items: center;
-    height: 42px;
-    padding-left: 16px;
+    gap: 6px;
+    padding: 0 14px 0 16px;
     border: 1px solid var(--sf-border, #dee2e6);
     border-radius: 9999px;
     background: var(--sf-bg, #fff);
+    color: var(--sf-text, #212529);
+    font: inherit;
     cursor: pointer;
+    -webkit-tap-highlight-color: transparent;
+    transition: border-color 0.2s ease, box-shadow 0.2s ease;
   }
-  .products-sort-wrap::after {
-    content: '';
-    position: absolute;
-    right: 16px;
-    top: 50%;
-    width: 7px;
-    height: 7px;
-    border-right: 2px solid var(--sf-muted, #6c757d);
-    border-bottom: 2px solid var(--sf-muted, #6c757d);
-    transform: translateY(-70%) rotate(45deg);
-    pointer-events: none;
+  .products-sort-btn:focus-visible,
+  .products-sort-wrap--open .products-sort-btn {
+    outline: none;
+    border-color: var(--sf-primary, #0d6efd);
+    box-shadow: 0 0 0 3px color-mix(in srgb, var(--sf-primary, #0d6efd) 18%, transparent);
   }
-  .products-sort-wrap:focus-within { border-color: var(--sf-primary, #0d6efd); }
   .products-sort-label {
     font-size: 0.8125rem;
     color: var(--sf-muted, #6c757d);
     white-space: nowrap;
   }
-  .products-sort {
-    -webkit-appearance: none;
-    appearance: none;
+  .products-sort-value {
     flex: 1;
     min-width: 0;
-    height: 100%;
-    padding: 0 36px 0 6px;
-    border: none;
-    background: transparent;
-    color: var(--sf-text, #212529);
-    font: inherit;
+    text-align: left;
     font-size: 0.875rem;
     font-weight: 600;
-    outline: none;
-    cursor: pointer;
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
   }
-  .products-sort option { color: #212529; background: #fff; }
+  .products-sort-caret {
+    flex-shrink: 0;
+    color: var(--sf-muted, #6c757d);
+    transition: transform 0.25s cubic-bezier(0.34, 1.56, 0.64, 1);
+  }
+  .products-sort-wrap--open .products-sort-caret { transform: rotate(180deg); color: var(--sf-primary, #0d6efd); }
+
+  .sort-menu {
+    position: absolute;
+    top: calc(100% + 8px);
+    right: 0;
+    z-index: 25; /* below the bottom nav (30) and the filter sheet */
+    width: max(100%, 240px);
+    margin: 0;
+    padding: 6px;
+    list-style: none;
+    border: 1px solid var(--sf-border, #dee2e6);
+    border-radius: 16px;
+    background: var(--sf-surface, #fff);
+    color: var(--sf-text, #212529);
+    box-shadow: 0 16px 40px rgba(0, 0, 0, 0.14), 0 2px 8px rgba(0, 0, 0, 0.06);
+    transform-origin: top right;
+    outline: none;
+  }
+  .sort-option {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    padding: 10px 10px;
+    border-radius: 11px;
+    font-size: 0.875rem;
+    font-weight: 500;
+    cursor: pointer;
+    -webkit-tap-highlight-color: transparent;
+    transition: background-color 0.15s ease, color 0.15s ease;
+  }
+  .sort-option + .sort-option { margin-top: 2px; }
+  .sort-option--focused { background: color-mix(in srgb, var(--sf-text, #212529) 6%, transparent); }
+  .sort-option:active { background: color-mix(in srgb, var(--sf-text, #212529) 10%, transparent); }
+  .sort-option-icon {
+    flex-shrink: 0;
+    width: 30px;
+    height: 30px;
+    border-radius: 9px;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    background: color-mix(in srgb, var(--sf-text, #212529) 6%, transparent);
+    color: var(--sf-muted, #6c757d);
+    transition: background-color 0.15s ease, color 0.15s ease;
+  }
+  .sort-option-text { flex: 1; min-width: 0; }
+  .sort-option-check {
+    flex-shrink: 0;
+    color: var(--sf-primary, #0d6efd);
+    opacity: 0;
+    transform: scale(0.5);
+    transition: opacity 0.2s ease, transform 0.25s cubic-bezier(0.34, 1.56, 0.64, 1);
+  }
+  .sort-option--selected { color: var(--sf-primary, #0d6efd); font-weight: 700; }
+  .sort-option--selected,
+  .sort-option--selected.sort-option--focused {
+    background: color-mix(in srgb, var(--sf-primary, #0d6efd) 10%, transparent);
+  }
+  .sort-option--selected .sort-option-icon {
+    background: var(--sf-primary, #0d6efd);
+    color: var(--sf-on-primary, #fff);
+  }
+  .sort-option--selected .sort-option-check { opacity: 1; transform: scale(1); }
 
   /* Count + removable active-filter chips */
   .products-status {

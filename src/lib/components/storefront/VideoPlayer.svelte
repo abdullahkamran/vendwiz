@@ -1,11 +1,19 @@
 <script lang="ts">
   /**
-   * Muted, looping YouTube player driven by our own controls instead of YouTube's (so its share /
+   * Looping YouTube player driven by our own controls instead of YouTube's (so its share /
    * watch-later buttons are not reachable). Fills its positioned parent. A transparent tap layer sits
    * on top: it lets swipes scroll the page and toggles pause on tap.
    *
    * The parent owns `muted` / `paused` and draws the mute button and progress bar; playback time is
    * reported through `onProgress`, and `seek()` jumps to a point (0–1).
+   *
+   * `preload` loads the player before it is on screen (the next reel), so it is ready the moment the
+   * shopper swipes to it. A preloaded player plays silently in the background and does not report
+   * progress; when it becomes active it restarts from the beginning with the parent's sound setting.
+   *
+   * The embed always starts muted (browsers only autoplay muted video) and is unmuted as soon as it is
+   * ready. If the browser refuses sound (no earlier tap on the page), `onSoundBlocked` is called so the
+   * parent can show the video as muted and the shopper can turn sound on with the mute button.
    *
    * YouTube always shows its own chrome (title, Share, Watch later) while a video starts and while it is
    * paused, and there is no embed option to turn it off. So the thumbnail covers the player in those
@@ -18,20 +26,28 @@
     source,
     title,
     active = true,
+    preload = false,
     muted,
     paused,
     onTogglePause,
-    onProgress
+    onProgress,
+    onSoundBlocked
   }: {
     source: VideoSource;
     title: string;
-    /** Only an active player loads YouTube; inactive ones show the thumbnail. */
+    /** Only active (or preloaded) players load YouTube; the rest show the thumbnail. */
     active?: boolean;
+    /** Load and buffer the video in the background, ready for when it becomes active. */
+    preload?: boolean;
     muted: boolean;
     paused: boolean;
     onTogglePause: () => void;
     onProgress?: (currentTime: number, duration: number) => void;
+    /** The browser would not play this video with sound. */
+    onSoundBlocked?: () => void;
   } = $props();
+
+  let loaded = $derived(active || preload);
 
   let frame = $state<HTMLIFrameElement | null>(null);
   let duration = 0;
@@ -51,6 +67,22 @@
       clearTimeout(revealTimer);
       revealTimer = undefined;
       revealed = false;
+      if (state === 2) checkSoundBlocked();
+    }
+  }
+
+  // ── Sound refused by the browser ──
+  // Unmuting without an earlier tap on the page either pauses the video or leaves it muted.
+  let unmutedAt = 0;
+  let soundBlockedReported = false;
+  function checkSoundBlocked(reportedMuted?: boolean) {
+    if (!active || muted || paused || !unmutedAt || soundBlockedReported) return;
+    const since = Date.now() - unmutedAt;
+    const pausedByBrowser = reportedMuted === undefined && since < 2500;
+    const stillMuted = reportedMuted === true && since > 2000;
+    if (pausedByBrowser || stillMuted) {
+      soundBlockedReported = true;
+      onSoundBlocked?.();
     }
   }
 
@@ -59,21 +91,49 @@
   }
 
   function applyState() {
-    send(muted ? 'mute' : 'unMute');
+    if (!active) {
+      // Preloading: keep it silent and playing so it buffers and YouTube's start-up chrome fades
+      send('mute');
+      send('playVideo');
+      return;
+    }
+    if (muted) {
+      send('mute');
+    } else {
+      send('unMute');
+      unmutedAt = Date.now();
+    }
     send(paused ? 'pauseVideo' : 'playVideo');
   }
 
   // Push mute / pause changes to the player
   $effect(() => {
-    if (active && frame) applyState();
+    void muted;
+    void paused;
+    if (frame) applyState();
   });
 
-  // A player that stops being active starts from scratch next time
+  // A preloaded player that comes on screen restarts from the beginning
+  let wasActive = false;
   $effect(() => {
-    if (!active) {
+    if (active && !wasActive && frame) {
+      lastTime = 0;
+      send('seekTo', [0, true]);
+      onProgress?.(0, duration);
+      // Never leave the video covered if YouTube has sent no player events at all
+      if (!heardFromPlayer) setTimeout(() => { if (active && !heardFromPlayer && !paused) revealed = true; }, 6000);
+    }
+    wasActive = active;
+  });
+
+  // A player that is unloaded starts from scratch next time
+  $effect(() => {
+    if (!loaded) {
       duration = 0;
       lastTime = 0;
       heardFromPlayer = false;
+      unmutedAt = 0;
+      soundBlockedReported = false;
       clearTimeout(revealTimer);
       revealTimer = undefined;
       revealed = false;
@@ -96,13 +156,16 @@
     setTimeout(applyState, 1200);
     // Never leave the video covered if YouTube sends no player events at all
     setTimeout(() => {
-      if (!heardFromPlayer && !paused) revealed = true;
+      if (active && !heardFromPlayer && !paused) revealed = true;
     }, 6000);
   }
 
   function onMessage(e: MessageEvent) {
     if (e.origin !== YOUTUBE_ORIGIN || !frame || e.source !== frame.contentWindow) return;
-    let payload: { event?: string; info?: number | { currentTime?: number; duration?: number; playerState?: number } } | null = null;
+    let payload: {
+      event?: string;
+      info?: number | { currentTime?: number; duration?: number; playerState?: number; muted?: boolean };
+    } | null = null;
     try {
       payload = typeof e.data === 'string' ? JSON.parse(e.data) : e.data;
     } catch {
@@ -114,12 +177,13 @@
     if (payload?.event === 'onStateChange' && typeof info === 'number') onPlayerState(info);
     if (info && typeof info === 'object') {
       if (typeof info.playerState === 'number') onPlayerState(info.playerState);
+      if (typeof info.muted === 'boolean') checkSoundBlocked(info.muted);
       if (typeof info.duration === 'number' && info.duration > 0) duration = info.duration;
       if (typeof info.currentTime === 'number') {
         // Time moving forward means it is playing, even if no state event arrived
         if (info.currentTime > lastTime && !paused) onPlayerState(1);
         lastTime = info.currentTime;
-        onProgress?.(info.currentTime, duration);
+        if (active) onProgress?.(info.currentTime, duration);
       }
     }
   }
@@ -142,7 +206,7 @@
 </script>
 
 <div class="vp">
-  {#if active}
+  {#if loaded}
     <iframe
       bind:this={frame}
       src={reelEmbedUrl(source)}
@@ -158,7 +222,7 @@
     alt=""
     class="vp-poster"
     class:vp-poster--hidden={active && revealed && !paused}
-    loading="lazy"
+    loading={preload ? 'eager' : 'lazy'}
   />
   <button class="vp-tap" onclick={onTogglePause} aria-label={paused && active ? 'Play video' : 'Pause video'}>
     {#if active && paused}

@@ -7,7 +7,7 @@
   import { onMount } from 'svelte';
   import { fly, slide } from 'svelte/transition';
   import { cubicOut } from 'svelte/easing';
-  import { page } from '$app/stores';
+  import { page, navigating } from '$app/stores';
   import { goto } from '$app/navigation';
   import { buildCategoryTree } from '$lib/utils/category-tree';
   import CartDrawer from '$lib/components/storefront/CartDrawer.svelte';
@@ -176,6 +176,11 @@
   let primaryOrder = $derived<readonly ('home' | 'shop' | 'reels')[]>(
     !hasReels ? ['home', 'shop'] : isApp ? ['reels', 'home', 'shop'] : ['home', 'shop', 'reels']
   );
+  // Bottom nav highlights the tapped item straight away, while the next page is still loading
+  let bnPathname = $derived.by(() => {
+    const to = $navigating?.to?.url.pathname ?? pathname;
+    return basePath && to.startsWith(basePath) ? to.slice(basePath.length) || '/' : to;
+  });
   let onShop = $derived(localPathname === '/products' && !catParam);
   let onReels = $derived(localPathname === '/reels');
   // Reels is immersive (mobile and desktop): black header, banners, bottom nav and page; logo hidden
@@ -742,30 +747,30 @@
   <nav class="sf-bottom-nav" class:sf-bottom-nav--immersive={immersive} aria-label="Quick navigation">
     {#each primaryOrder as key}
       {#if key === 'home'}
-        <a href="{basePath || '/'}" class="sf-bn-item" class:sf-bn-item--active={localPathname === '/' && !searchOpen}>
-          {@render iconHome()}<span>Home</span>
+        <a href="{basePath || '/'}" class="sf-bn-item" class:sf-bn-item--active={bnPathname === '/' && !searchOpen}>
+          <span class="sf-bn-icon">{@render iconHome()}</span><span class="sf-bn-label">Home</span>
         </a>
       {:else if key === 'shop'}
         <a href="{basePath}/products" class="sf-bn-item"
-          class:sf-bn-item--active={localPathname.startsWith('/products') && !searchOpen}>
-          {@render iconShop()}<span>Shop</span>
+          class:sf-bn-item--active={bnPathname.startsWith('/products') && !searchOpen}>
+          <span class="sf-bn-icon">{@render iconShop()}</span><span class="sf-bn-label">Shop</span>
         </a>
       {:else}
-        <a href="{basePath}/reels" class="sf-bn-item" class:sf-bn-item--active={onReels && !searchOpen}>
-          {@render iconReels()}<span>Reels</span>
+        <a href="{basePath}/reels" class="sf-bn-item" class:sf-bn-item--active={bnPathname === '/reels' && !searchOpen}>
+          <span class="sf-bn-icon">{@render iconReels()}</span><span class="sf-bn-label">Reels</span>
         </a>
       {/if}
     {/each}
-    <a href="{basePath}/cart" class="sf-bn-item" class:sf-bn-item--active={localPathname === '/cart' && !searchOpen}
+    <a href="{basePath}/cart" class="sf-bn-item" class:sf-bn-item--active={bnPathname === '/cart' && !searchOpen}
       aria-label="Cart ({itemCount} items)">
       <span class="sf-bn-icon">
         {@render iconCart()}
         {#if itemCount > 0}<span class="sf-cart-badge sf-bn-badge">{itemCount}</span>{/if}
       </span>
-      <span>Cart</span>
+      <span class="sf-bn-label">Cart</span>
     </a>
     <button class="sf-bn-item" class:sf-bn-item--active={searchOpen} onclick={openSearch}>
-      {@render iconSearch()}<span>Search</span>
+      <span class="sf-bn-icon">{@render iconSearch()}</span><span class="sf-bn-label">Search</span>
     </button>
   </nav>
 {/if}
@@ -1963,22 +1968,59 @@
     -webkit-tap-highlight-color: transparent;
     transition: color 0.35s ease;
   }
+  /* Top line: grows out from the centre when the item is selected */
   .sf-bn-item::before {
     content: '';
     position: absolute;
     top: -1px;
-    left: 0;
-    right: 0;
+    left: 18%;
+    right: 18%;
     height: 3px;
-    background: transparent;
-    transition: background 0.15s;
+    border-radius: 0 0 3px 3px;
+    background: #e53935;
+    transform: scaleX(0);
+    transition: transform 0.3s cubic-bezier(0.34, 1.56, 0.64, 1);
   }
-  /* Selected bottom-nav item: red icon, label and top line */
+  /* Selected bottom-nav item: red icon, label and top line; the icon pops up and stays enlarged */
   .sf-bn-item--active { color: #e53935; }
-  .sf-bn-item--active::before { background: #e53935; }
+  .sf-bn-item--active::before { transform: scaleX(1); }
   .sf-bn-icon {
     position: relative;
     display: flex;
+    isolation: isolate; /* keeps the pill below just the icon */
+    transition: transform 0.3s cubic-bezier(0.34, 1.56, 0.64, 1);
+  }
+  /* Soft tinted pill behind the selected icon */
+  .sf-bn-icon::before {
+    content: '';
+    position: absolute;
+    inset: -5px -14px;
+    border-radius: 999px;
+    background: rgba(229, 57, 53, 0.12);
+    opacity: 0;
+    transform: scale(0.4);
+    transition: opacity 0.25s ease, transform 0.3s cubic-bezier(0.34, 1.56, 0.64, 1);
+    z-index: -1;
+  }
+  .sf-bn-item--active .sf-bn-icon {
+    transform: translateY(-2px) scale(1.15);
+    animation: sf-bn-pop 0.45s cubic-bezier(0.34, 1.56, 0.64, 1);
+  }
+  .sf-bn-item--active .sf-bn-icon::before { opacity: 1; transform: scale(0.87); }
+  .sf-bn-label { transition: transform 0.3s ease, letter-spacing 0.3s ease; }
+  .sf-bn-item--active .sf-bn-label { transform: translateY(1px); font-weight: 700; }
+  /* Press feedback while the finger is down */
+  .sf-bn-item:active .sf-bn-icon { transform: scale(0.86); transition-duration: 0.1s; }
+  @keyframes sf-bn-pop {
+    0% { transform: translateY(0) scale(1); }
+    45% { transform: translateY(-5px) scale(1.3); }
+    100% { transform: translateY(-2px) scale(1.15); }
+  }
+  @media (prefers-reduced-motion: reduce) {
+    .sf-bn-item::before,
+    .sf-bn-icon,
+    .sf-bn-icon::before { transition: none; }
+    .sf-bn-item--active .sf-bn-icon { animation: none; }
   }
   .sf-bn-badge {
     top: -6px;
@@ -1992,6 +2034,7 @@
   }
   .sf-bottom-nav--immersive .sf-bn-item { color: rgba(255, 255, 255, 0.7); }
   .sf-bottom-nav--immersive .sf-bn-item--active { color: #e53935; }
+  .sf-bottom-nav--immersive .sf-bn-icon::before { background: rgba(229, 57, 53, 0.22); }
 
   @media (min-width: 1024px) {
     .sf-bottom-nav { display: none; }
