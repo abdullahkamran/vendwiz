@@ -79,6 +79,7 @@
 
   // Footer "Our Stores" column: the owner's physical shops (hidden when there are none)
   let storeLocations = $derived(store.storeLocations ?? []);
+  let hasSocial = $derived(!!(store.whatsapp || store.instagram || store.facebook || store.youtube || store.tiktok));
   // Social settings may hold a full URL or just the handle
   function socialUrl(base: string, value: string): string {
     return /^https?:\/\//i.test(value) ? value : base + value.replace(/^@/, '');
@@ -732,13 +733,17 @@
       {#if store.androidAppEnabled && store.androidPlayUrl}
         <a href={store.androidPlayUrl} target="_blank" rel="noopener" class="sf-footer-link">Get our Android app</a>
       {/if}
-      {#if store.whatsapp || store.instagram || store.facebook || store.youtube || store.tiktok}{@render followUs()}{/if}
+      <!-- Desktop: Follow Us under the Customer Care links -->
+      {#if hasSocial}<div class="sf-footer-follow-desktop">{@render followUs()}</div>{/if}
     </nav>
+    <!-- Mobile: Follow Us on its own row below Information, across both link columns, so the icons
+         fit on one line -->
+    {#if hasSocial}<div class="sf-footer-follow-mobile">{@render followUs()}</div>{/if}
   </div>
 
   <div class="sf-container sf-footer-bottom">
     <p class="sf-footer-copy">© {new Date().getFullYear()} {store.name}. All rights reserved.</p>
-    <p class="sf-footer-credit">Powered by <a href="https://vendwiz.com" class="sf-footer-credit-link">VendWiz</a></p>
+    <p class="sf-footer-credit">Powered by <a href="https://vendwiz.11devs.com" class="sf-footer-credit-link">VendWiz</a></p>
   </div>
 </footer>
 
@@ -1814,6 +1819,13 @@
   .sf-footer-col--stores { grid-column: 1; grid-row: 2; }
   .sf-footer-col--info { grid-column: 2; grid-row: 1 / span 2; }
   .sf-footer-col--care { grid-column: 3; grid-row: 1 / span 2; }
+  .sf-footer-follow-mobile { grid-column: 2 / -1; grid-row: 3; }
+  .sf-footer-follow-mobile :global(.sf-footer-follow) { margin-top: 0 !important; }
+  .sf-footer-follow-desktop { display: none; }
+  @media (min-width: 1024px) {
+    .sf-footer-follow-mobile { display: none; }
+    .sf-footer-follow-desktop { display: block; }
+  }
   .sf-footer-brand-col {
     display: flex;
     flex-direction: column;
@@ -1915,7 +1927,7 @@
     .sf-footer-col { gap: 7px; }
     .sf-footer-heading { font-size: 0.8125rem; margin-bottom: 2px; }
     .sf-footer-link { font-size: 0.75rem; }
-    .sf-footer-social { flex-wrap: wrap; gap: 6px; }
+    .sf-footer-social { flex-wrap: nowrap; gap: 8px; }
     .sf-social-link { width: 26px; height: 26px; }
     .sf-social-link svg { width: 12px; height: 12px; }
     .sf-footer-brand-name { font-size: 1rem; overflow-wrap: anywhere; }
