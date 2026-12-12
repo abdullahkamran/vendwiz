@@ -26,7 +26,7 @@ export const load: LayoutServerLoad = async ({ locals }) => {
 	return {
 		store,
 		// Public storefront URL; respects VITE_ROOT_DOMAIN and the /store/<slug> dev fallback
-		storeUrl: storeBaseUrl(store),
+		storeUrl: storeBaseUrl(store.subdomain),
 		user: locals.user
 	};
 };

@@ -9,8 +9,7 @@ export default defineConfig({
 	resolve: {
 		alias: {
 			$lib: path.resolve('./src/lib'),
-			'$env/dynamic/private': path.resolve('./src/test/env-dynamic-private.ts'),
-			'$env/static/public': path.resolve('./src/test/env-static-public.ts')
+			'$env/dynamic/private': path.resolve('./src/test/env-dynamic-private.ts')
 		}
 	}
 });

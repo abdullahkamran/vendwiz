@@ -2,9 +2,7 @@
   import type { Category } from '$lib/server/db/schema';
   import ImageUploader from './ImageUploader.svelte';
   import VariantsEditor from './VariantsEditor.svelte';
-  import { validateProductForm, TAB_ORDER, type ProductTab } from './productFormValidation';
-  import Stepper, { type Step, type StepStatus } from './Stepper.svelte';
-  import StepGuide from './StepGuide.svelte';
+  import { validateProductForm, TAB_ORDER } from './productFormValidation';
   import { parseVideoSource, videoThumb } from '$lib/utils/video';
   import { sumFirstGroupStock } from '$lib/utils/stock';
   import AttributesTable from './AttributesTable.svelte';
@@ -81,8 +79,10 @@
     onSave: (data: Record<string, unknown>) => Promise<void>;
   } = $props();
 
-  // Current step
-  let activeTab = $state<ProductTab>('basic');
+  // Active tab
+  let activeTab = $state<'basic' | 'images' | 'variants' | 'attributes' | 'inventory' | 'seo' | 'reels'>(
+    'basic'
+  );
 
   // Form state
   let title = $state(product?.title ?? '');
@@ -200,158 +200,36 @@
     }
   }
 
-  // ── Steps ──────────────────────────────────────────────────────────────────
-  type StepMeta = { key: ProductTab; label: string; optional: boolean; title: string; description: string; tips: string[] };
-
-  const STEPS: StepMeta[] = [
-    {
-      key: 'basic', label: 'Basic info', optional: false, title: 'Name, price and description',
-      description: 'Start with what customers see first. The title and price appear on product cards and at the top of the product page, and the description is shown on the product page to explain what they are buying.',
-      tips: ['Add a sale price to show the regular price crossed out.', 'Untick “Published” to keep the product hidden from customers while you finish it.']
-    },
-    {
-      key: 'images', label: 'Images', optional: true, title: 'Product photos',
-      description: 'Upload photos of the product. Customers see them in the gallery on the product page, and the first photo is the cover used on product cards and when the link is shared.',
-      tips: ['Drag photos to change their order. The first one is the cover.', 'Clear, well-lit photos on a plain background sell best.']
-    },
-    {
-      key: 'variants', label: 'Variants', optional: true, title: 'Options like size or colour',
-      description: 'Add the choices a customer picks before adding to cart, such as Size (S, M, L) or Colour. Each option can have its own extra price, stock and photo.',
-      tips: ['Skip this step if the product comes in only one version.', 'Once you add variants, stock is counted per option instead of for the whole product.']
-    },
-    {
-      key: 'attributes', label: 'Attributes', optional: true, title: 'Product details',
-      description: 'List facts about the product as a name and a value, for example “Material: Cotton” or “Weight: 250 g”. They are shown in the details section of the product page.',
-      tips: ['Material and size or weight details get their own spot on the product page.']
-    },
-    {
-      key: 'inventory', label: 'Inventory', optional: false, title: 'Stock',
-      description: 'Enter how many you have. When stock reaches 0 the product shows as “Out of Stock” and can’t be added to cart. You are warned when it drops to the low-stock level.',
-      tips: []
-    },
-    {
-      key: 'seo', label: 'SEO', optional: true, title: 'Search engines and link previews',
-      description: 'Choose how this product looks in Google results and when its link is shared. If you leave these empty, the product title and your store description are used.',
-      tips: ['Keep the title under 60 characters and the description under 160.']
-    },
-    {
-      key: 'reels', label: 'Reels', optional: true, title: 'Product videos',
-      description: 'Add YouTube or YouTube Shorts videos of this product. They play in your storefront’s Reels feed with the price and an Add to cart button.',
-      tips: ['You can also manage every reel under Admin → Reels.']
-    }
+  const tabs: { key: typeof activeTab; label: string }[] = [
+    { key: 'basic', label: 'Basic Info' },
+    { key: 'images', label: 'Images' },
+    { key: 'variants', label: 'Variants' },
+    { key: 'attributes', label: 'Attributes' },
+    { key: 'inventory', label: 'Inventory' },
+    { key: 'seo', label: 'SEO' },
+    { key: 'reels', label: 'Reels' }
   ];
-
-  const isEdit = !!product?.id;
-  const stepIndex = (k: ProductTab) => STEPS.findIndex((s) => s.key === k);
-  let currentIndex = $derived(stepIndex(activeTab));
-  let currentStep = $derived(STEPS[currentIndex]);
-  let isLast = $derived(currentIndex === STEPS.length - 1);
-
-  // Whether the store owner has put anything into an optional step
-  function hasContent(k: ProductTab): boolean {
-    switch (k) {
-      case 'images': return images.length > 0;
-      case 'variants': return variants.length > 0;
-      case 'attributes': return attributes.length > 0;
-      case 'seo': return !!(seoTitle.trim() || seoDescription.trim());
-      case 'reels': return reels.length > 0;
-      default: return true;
-    }
-  }
-
-  // An existing product starts with filled steps ticked and empty optional ones marked as skipped
-  let completed = $state<Set<ProductTab>>(
-    new Set(isEdit ? STEPS.filter((s) => !s.optional || hasContent(s.key)).map((s) => s.key) : [])
-  );
-  let skipped = $state<Set<ProductTab>>(
-    new Set(isEdit ? STEPS.filter((s) => s.optional && !hasContent(s.key)).map((s) => s.key) : [])
-  );
-
-  function mark(k: ProductTab, as: 'done' | 'skipped' | null) {
-    const c = new Set(completed);
-    const s = new Set(skipped);
-    c.delete(k);
-    s.delete(k);
-    if (as === 'done') c.add(k);
-    if (as === 'skipped') s.add(k);
-    completed = c;
-    skipped = s;
-  }
-
-  // Record how a step was left: done when valid and filled in, skipped when an optional step is empty
-  function settle(k: ProductTab, movingForward: boolean) {
-    if (validation.tabs.has(k)) return mark(k, null);
-    const meta = STEPS[stepIndex(k)];
-    if (!meta.optional || hasContent(k)) mark(k, 'done');
-    else if (movingForward || skipped.has(k)) mark(k, 'skipped');
-    else mark(k, null);
-  }
-
-  let formEl: HTMLDivElement | null = $state(null);
-
-  function goTo(k: ProductTab) {
-    if (k === activeTab) return;
-    settle(activeTab, stepIndex(k) > currentIndex);
-    activeTab = k;
-    saveError = '';
-    formEl?.scrollIntoView({ block: 'start', behavior: 'smooth' });
-  }
-
-  function next() {
-    if (validation.tabs.has(activeTab)) {
-      showErrors = true;
-      saveError = 'Please fix the fields highlighted in red to continue.';
-      return;
-    }
-    if (!isLast) goTo(STEPS[currentIndex + 1].key);
-  }
-
-  function back() {
-    if (currentIndex > 0) goTo(STEPS[currentIndex - 1].key);
-  }
-
-  function skip() {
-    if (!hasContent(activeTab)) mark(activeTab, 'skipped');
-    if (!isLast) goTo(STEPS[currentIndex + 1].key);
-  }
-
-  async function saveFromSteps() {
-    settle(activeTab, true);
-    await handleSave();
-  }
-
-  function statusOf(k: ProductTab): StepStatus {
-    if (validation.tabs.has(k) && (showErrors || completed.has(k))) return 'error';
-    if (completed.has(k)) return 'done';
-    if (skipped.has(k)) return 'skipped';
-    return 'todo';
-  }
-
-  let stepperSteps = $derived<Step[]>(
-    STEPS.map((s) => ({ key: s.key, label: s.label, optional: s.optional, status: statusOf(s.key) }))
-  );
 </script>
 
-<div class="product-form" bind:this={formEl}>
-  <Stepper
-    steps={stepperSteps}
-    current={activeTab}
-    label="Product steps"
-    onselect={(k) => goTo(k as ProductTab)}
-  />
+<div class="product-form">
+  <!-- Tab bar -->
+  <div class="tab-bar" role="tablist">
+    {#each tabs as tab}
+      <button
+        class="tab-btn"
+        class:active={activeTab === tab.key}
+        class:has-error={showErrors && validation.tabs.has(tab.key)}
+        role="tab"
+        aria-selected={activeTab === tab.key}
+        onclick={() => (activeTab = tab.key)}
+      >
+        {tab.label}{#if showErrors && validation.tabs.has(tab.key)} <span class="tab-error-dot" aria-label="has errors">●</span>{/if}
+      </button>
+    {/each}
+  </div>
 
-  <!-- Step content -->
+  <!-- Tab content -->
   <div class="tab-content">
-    <div class="guide-wrap">
-      <StepGuide
-        number={currentIndex + 1}
-        total={STEPS.length}
-        title={currentStep.title}
-        optional={currentStep.optional}
-        description={currentStep.description}
-        tips={currentStep.tips}
-      />
-    </div>
     <!-- Basic Info -->
     {#if activeTab === 'basic'}
       <div class="form-section">
@@ -498,7 +376,7 @@
               class:field-invalid={showErrors && fe.stockQty}
             />
             {#if variantStock !== null}
-              <span class="field-hint">Calculated from your variants' stock. Change it per option in the Variants step.</span>
+              <span class="field-hint">Calculated from your variants' stock. Change it per option in the Variants tab.</span>
             {/if}
           {#if showErrors && fe.stockQty}<span class="field-error-msg">{fe.stockQty}</span>{/if}
           </div>
@@ -575,9 +453,10 @@
     <!-- Reels (optional) -->
     {#if activeTab === 'reels'}
       <div class="form-section">
-        {#if reels.length === 0}
-          <p class="empty-hint">No reels yet. Paste a YouTube link to add one, or skip this step.</p>
-        {/if}
+        <p class="field-hint reels-intro">
+          Optional. Add YouTube or YouTube Shorts videos of this product to show in the storefront Reels feed,
+          with its price and an Add to cart button. All reels can also be managed under Admin &rarr; Reels.
+        </p>
 
         {#each reels as reel, i}
           {@const src = parseVideoSource(reel.videoUrl)}
@@ -624,41 +503,17 @@
     {/if}
   </div>
 
-  <!-- Sticky footer: step navigation and save -->
+  <!-- Sticky footer save bar -->
   <div class="save-bar">
-    <button type="button" class="btn-ghost" onclick={back} disabled={currentIndex === 0}>
-      &larr; Back
+    {#if saveError}
+      <span class="save-error">{saveError}</span>
+    {/if}
+    {#if unsaved}
+      <span class="unsaved-indicator">Unsaved changes</span>
+    {/if}
+    <button class="btn-primary" onclick={handleSave} disabled={saving}>
+      {saving ? 'Saving…' : 'Save Changes'}
     </button>
-
-    <div class="save-status">
-      {#if saveError}
-        <span class="save-error">{saveError}</span>
-      {:else if isEdit && unsaved}
-        <span class="unsaved-indicator">Unsaved changes</span>
-      {:else}
-        <span class="unsaved-indicator">Step {currentIndex + 1} of {STEPS.length}</span>
-      {/if}
-    </div>
-
-    {#if currentStep.optional && !isLast}
-      <button type="button" class="btn-ghost" onclick={skip}>Skip this step</button>
-    {/if}
-
-    {#if isLast}
-      <button class="btn-primary" onclick={saveFromSteps} disabled={saving}>
-        {saving ? 'Saving…' : isEdit ? 'Save changes' : 'Save product'}
-      </button>
-    {:else}
-      {#if isEdit}
-        <!-- Editing: save at any point without walking through every step -->
-        <button class="btn-secondary" onclick={saveFromSteps} disabled={saving}>
-          {saving ? 'Saving…' : 'Save changes'}
-        </button>
-      {/if}
-      <button type="button" class="btn-primary" onclick={next}>
-        Continue &rarr;
-      </button>
-    {/if}
   </div>
 </div>
 
@@ -673,8 +528,15 @@
     overflow: hidden;
   }
 
-  .guide-wrap { padding: 1.25rem 1.5rem 0; }
-  .empty-hint { margin: 0; font-size: 0.85rem; color: var(--color-secondary); }
+  /* Tabs */
+  .tab-bar {
+    display: flex;
+    border-bottom: 1px solid #e5e5e5;
+    overflow-x: auto;
+    background: #fafafa;
+  }
+
+  .reels-intro { display: block; margin-bottom: 1rem; }
   .reel-row {
     display: flex;
     gap: 0.75rem;
@@ -702,6 +564,29 @@
   .reel-caption-field { flex: 1; min-width: 180px; }
   .reel-order-field { width: 90px; }
   .reel-remove { flex-shrink: 0; }
+
+  .tab-btn {
+    background: none;
+    border: none;
+    padding: 0.75rem 1.25rem;
+    font-size: 0.875rem;
+    cursor: pointer;
+    color: var(--color-secondary);
+    border-bottom: 2px solid transparent;
+    white-space: nowrap;
+    transition: color 0.15s, border-color 0.15s;
+  }
+
+  .tab-btn.active {
+    color: var(--color-text);
+    border-bottom-color: var(--color-accent);
+    font-weight: 600;
+  }
+
+  .tab-btn:hover:not(.active) {
+    color: var(--color-text);
+    background: #f0f0f0;
+  }
 
   /* Content */
   .tab-content {
@@ -787,6 +672,15 @@
   .field-error-msg {
     color: #cc3333;
     font-size: 0.78rem;
+  }
+
+  .tab-btn.has-error {
+    color: #cc3333;
+  }
+
+  .tab-error-dot {
+    font-size: 0.6rem;
+    vertical-align: middle;
   }
 
   /* Inventory */
@@ -887,55 +781,18 @@
     background: #fafafa;
     position: sticky;
     bottom: 0;
-    flex-wrap: wrap;
-    z-index: 2;
-  }
-
-  .save-status {
-    flex: 1;
-    min-width: 0;
   }
 
   .save-error {
     color: #cc3333;
     font-size: 0.85rem;
+    flex: 1;
   }
 
   .unsaved-indicator {
     font-size: 0.8rem;
     color: var(--color-secondary);
-  }
-
-  .btn-ghost,
-  .btn-secondary {
-    background: #fff;
-    border: 1px solid #e0e0e0;
-    color: var(--color-text);
-    padding: 0.55rem 1rem;
-    border-radius: 6px;
-    font-size: 0.875rem;
-    font-weight: 500;
-    cursor: pointer;
-    white-space: nowrap;
-    transition: background 0.15s, border-color 0.15s;
-  }
-
-  .btn-ghost {
-    border-color: transparent;
-    background: none;
-    color: var(--color-secondary);
-  }
-
-  .btn-ghost:hover:not(:disabled),
-  .btn-secondary:hover:not(:disabled) {
-    background: #f0f0f0;
-    color: var(--color-text);
-  }
-
-  .btn-ghost:disabled,
-  .btn-secondary:disabled {
-    opacity: 0.4;
-    cursor: default;
+    flex: 1;
   }
 
   .btn-primary {
@@ -948,7 +805,7 @@
     font-weight: 600;
     cursor: pointer;
     transition: opacity 0.15s;
-    white-space: nowrap;
+    margin-left: auto;
   }
 
   .btn-primary:hover:not(:disabled) {

@@ -15,7 +15,7 @@ export const load: PageServerLoad = async ({ locals }) => {
 		where: eq(storePolicies.storeId, store!.id)
 	});
 
-	return { store: store!, policies, storeUrl: storeBaseUrl(store!) };
+	return { store: store!, policies, storeUrl: storeBaseUrl(store!.subdomain) };
 };
 
 export const actions: Actions = {

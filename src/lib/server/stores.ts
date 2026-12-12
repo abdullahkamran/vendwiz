@@ -1,8 +1,7 @@
-import { and, eq, inArray, isNotNull } from 'drizzle-orm';
+import { eq } from 'drizzle-orm';
 import { db } from '$lib/server/db';
 import { stores } from '$lib/server/db/schema';
 import { createStoreCache, type StoreRow } from '$lib/server/storeCache';
-import { toggleWww } from '$lib/customDomain';
 
 // The owner row is deliberately not loaded: the storefront layout sends `store` to the
 // browser, and the owner's name/email must not end up in public page data.
@@ -21,31 +20,6 @@ export function invalidateStore(subdomain: string) {
 	storeCache.invalidate(subdomain);
 }
 
-// Custom domain (request host) → that store's subdomain. Holding only the subdomain means edits
-// to the store are picked up through the subdomain cache above; only domain changes need
-// invalidateDomain(). Unknown hosts are cached as misses, like unknown subdomains.
-const domainCache = createStoreCache<string>(async (host) => {
-	const rows = await db
-		.select({ subdomain: stores.subdomain, customDomain: stores.customDomain })
-		.from(stores)
-		.where(and(inArray(stores.customDomain, [host, toggleWww(host)]), isNotNull(stores.customDomainVerifiedAt)));
-	const row = rows.find((r) => r.customDomain === host) ?? rows[0];
-	return row?.subdomain ?? null;
-});
-
-/** The store whose verified custom domain is `host` (or `host` with/without "www."), cached. */
-export async function getStoreByDomain(host: string): Promise<StoreRow | null> {
-	const subdomain = await domainCache.get(host);
-	return subdomain ? getStoreBySubdomain(subdomain) : null;
-}
-
-/** Drop cached lookups for a custom domain, both with and without "www.". Call after it changes. */
-export function invalidateDomain(domain: string | null | undefined) {
-	if (!domain) return;
-	domainCache.invalidate(domain);
-	domainCache.invalidate(toggleWww(domain));
-}
-
 type StoreUpdate = Partial<typeof stores.$inferInsert>;
 
 /**
@@ -61,9 +35,6 @@ export async function updateStore(
 		.update(stores)
 		.set({ ...values, updatedAt: new Date() })
 		.where(condition)
-		.returning({ subdomain: stores.subdomain, customDomain: stores.customDomain });
-	for (const { subdomain, customDomain } of updated) {
-		storeCache.invalidate(subdomain);
-		invalidateDomain(customDomain);
-	}
+		.returning({ subdomain: stores.subdomain });
+	for (const { subdomain } of updated) storeCache.invalidate(subdomain);
 }

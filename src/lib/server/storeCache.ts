@@ -3,7 +3,7 @@ import type { stores } from '$lib/server/db/schema';
 
 export type StoreRow = InferSelectModel<typeof stores>;
 
-type Entry<T> = { value: T | null; expires: number };
+type Entry = { value: StoreRow | null; expires: number };
 
 export interface StoreCacheOptions {
 	/** How long a lookup (including "no such store") is trusted before re-querying. */
@@ -15,8 +15,7 @@ export interface StoreCacheOptions {
 
 /**
  * In-process cache of storefront lookups, keyed by subdomain (the slug in
- * `<slug>.<root domain>` and `/store/<slug>`), or by host for custom domains (`T` is then the
- * store's subdomain, so store edits only need to evict the subdomain entry).
+ * `<slug>.<root domain>` and `/store/<slug>`).
  *
  * Misses are cached too, so unknown subdomains don't hit the database on every request.
  * Concurrent lookups for the same key share one query. Writes to a store must call
@@ -26,14 +25,14 @@ export interface StoreCacheOptions {
  * This is per process: it is correct while the app runs as a single instance. With several
  * instances, invalidation has to be broadcast (e.g. Postgres LISTEN/NOTIFY or Redis).
  */
-export function createStoreCache<T = StoreRow>(
-	load: (key: string) => Promise<T | null>,
+export function createStoreCache(
+	load: (subdomain: string) => Promise<StoreRow | null>,
 	{ ttlMs = 60_000, maxEntries = 1000, now = Date.now }: StoreCacheOptions = {}
 ) {
-	const entries = new Map<string, Entry<T>>();
-	const inflight = new Map<string, Promise<T | null>>();
+	const entries = new Map<string, Entry>();
+	const inflight = new Map<string, Promise<StoreRow | null>>();
 
-	function remember(key: string, value: T | null) {
+	function remember(key: string, value: StoreRow | null) {
 		entries.delete(key); // re-insert so it becomes the newest
 		entries.set(key, { value, expires: now() + ttlMs });
 		while (entries.size > maxEntries) {
@@ -42,8 +41,8 @@ export function createStoreCache<T = StoreRow>(
 		}
 	}
 
-	async function get(rawKey: string): Promise<T | null> {
-		const key = rawKey.toLowerCase();
+	async function get(subdomain: string): Promise<StoreRow | null> {
+		const key = subdomain.toLowerCase();
 		if (!key) return null;
 
 		const hit = entries.get(key);
@@ -71,8 +70,8 @@ export function createStoreCache<T = StoreRow>(
 		return promise;
 	}
 
-	function invalidate(rawKey: string) {
-		const key = rawKey.toLowerCase();
+	function invalidate(subdomain: string) {
+		const key = subdomain.toLowerCase();
 		entries.delete(key);
 		inflight.delete(key);
 	}
