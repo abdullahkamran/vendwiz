@@ -11,6 +11,7 @@ import { env } from '$env/dynamic/private';
 import { themeColorFor } from '$lib/seo';
 import { mediaUrl } from '$lib/media';
 import { storeUrlsByPath } from '$lib/storeUrls';
+import { verifiedDomain } from '$lib/customDomain';
 import { bankDetailRows, hasBankDetails, paymentLabel, type BankFields } from '$lib/paymentInfo';
 
 export function htmlEscape(str: string): string {
@@ -27,6 +28,8 @@ export function htmlEscape(str: string): string {
 export type EmailStore = BankFields & {
 	name: string;
 	subdomain: string;
+	customDomain?: string | null;
+	customDomainVerifiedAt?: Date | string | null;
 	theme: string;
 	customTheme?: unknown;
 	logoUrl?: string | null;
@@ -78,9 +81,17 @@ function appUrl(): URL {
 	}
 }
 
-/** Public URL of the store's storefront. Uses the /store/<slug> path when VITE_STORE_URLS=path
- *  (see $lib/storeUrls) and in local dev; otherwise <slug>.<root domain>. */
-export function storeBaseUrl(subdomain: string): string {
+/** Public URL of the store's storefront: its verified custom domain when it has one; else the
+ *  /store/<slug> path when VITE_STORE_URLS=path (see $lib/storeUrls) and in local dev; otherwise
+ *  <slug>.<root domain>. */
+export function storeBaseUrl(store: {
+	subdomain: string;
+	customDomain?: string | null;
+	customDomainVerifiedAt?: Date | string | null;
+}): string {
+	const domain = verifiedDomain(store);
+	if (domain) return `https://${domain}`;
+	const { subdomain } = store;
 	const app = appUrl();
 	const root = import.meta.env.VITE_ROOT_DOMAIN ?? 'vendwiz.com';
 	if (
@@ -137,7 +148,7 @@ function money(store: EmailStore, amount: number | string): string {
 
 function layout(store: EmailStore, heading: string, bodyHtml: string): string {
 	const color = themeColorFor(store);
-	const base = storeBaseUrl(store.subdomain);
+	const base = storeBaseUrl(store);
 	const logo = absoluteUrl(store.logoUrl);
 	const links = socialLinks(store);
 
@@ -189,7 +200,7 @@ ${socials ? `<div style="margin-top:10px;">${socials}</div>` : ''}
 }
 
 function footerText(store: EmailStore): string {
-	const base = storeBaseUrl(store.subdomain);
+	const base = storeBaseUrl(store);
 	return [
 		'',
 		'--',

@@ -25,7 +25,7 @@ export const load: PageServerLoad = async ({ locals }) => {
 		.from(products)
 		.where(and(eq(products.storeId, store.id), eq(products.isPublished, true), eq(products.isDefault, false)));
 
-	const storeUrl = storeBaseUrl(store.subdomain);
+	const storeUrl = storeBaseUrl(store);
 	// The app verifies against the storefront's own https origin; the /store/<slug> fallback
 	// (local dev / LAN) shares one origin between stores and cannot be verified.
 	const hasOwnOrigin = storeUrl.startsWith('https://') && !storeUrl.includes('/store/');
@@ -147,7 +147,7 @@ export const actions: Actions = {
 	/** Fetches the live assetlinks.json from the storefront and checks it matches what is saved. */
 	verify: async ({ locals }) => {
 		const store = requireStore(locals);
-		const storeUrl = storeBaseUrl(store.subdomain);
+		const storeUrl = storeBaseUrl(store);
 		const result = (ok: boolean, message: string) => ({ action: 'verify', verified: ok, message });
 
 		if (!storeUrl.startsWith('https://') || storeUrl.includes('/store/')) {
