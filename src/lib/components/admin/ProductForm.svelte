@@ -4,11 +4,10 @@
   import VariantsEditor from './VariantsEditor.svelte';
   import { validateProductForm, TAB_ORDER, type ProductTab } from './productFormValidation';
   import Stepper, { type Step, type StepStatus } from './Stepper.svelte';
-  import StepGuide from './StepGuide.svelte';
+  import StepGuide, { type GuideIcon } from './StepGuide.svelte';
   import { parseVideoSource, videoThumb } from '$lib/utils/video';
   import { sumFirstGroupStock } from '$lib/utils/stock';
   import AttributesTable from './AttributesTable.svelte';
-  import { productSlugBase } from '$lib/utils/slug';
 
   // Textarea DOM ref for the description field (used by markdown toolbar)
   let descriptionEl: HTMLTextAreaElement | null = $state(null);
@@ -94,8 +93,9 @@
   let isPublished = $state(product?.isPublished ?? true);
   let stockQty = $state(product?.stockQty ?? 0);
   let lowStockThreshold = $state(product?.lowStockThreshold ?? 5);
-  let seoTitle = $state(product?.seoTitle ?? '');
-  let seoDescription = $state(product?.seoDescription ?? '');
+  // SEO fields are no longer edited here; existing values are sent back unchanged so saving never clears them
+  const seoTitle = product?.seoTitle ?? '';
+  const seoDescription = product?.seoDescription ?? '';
 
   let images = $state<ImageRow[]>(initialImages.map((i) => ({ ...i })));
   let variants = $state<VariantRow[]>(
@@ -127,19 +127,13 @@
   // Mark unsaved on any change
   $effect(() => {
     title; categoryId; basePrice; salePrice; description; isPublished; reels;
-    stockQty; lowStockThreshold; seoTitle; seoDescription;
+    stockQty; lowStockThreshold;
     unsaved = true;
   });
 
   function handleTitleInput(e: Event) {
     title = (e.target as HTMLInputElement).value;
   }
-
-  // Product address: made from the title when the product is first saved, then kept so links stay valid
-  let urlSlug = $derived(product?.slug || productSlugBase(title || 'product'));
-
-  let metaTitleCount = $derived(seoTitle.length);
-  let metaDescCount = $derived(seoDescription.length);
 
   // With variants, inventory is the combined stock of all variant options (read-only here)
   let variantStock = $derived(sumFirstGroupStock(variants));
@@ -160,7 +154,7 @@
 
   let validation = $derived(
     validateProductForm({
-      title, basePrice, salePrice, stockQty: effectiveStock, lowStockThreshold, seoTitle, seoDescription,
+      title, basePrice, salePrice, stockQty: effectiveStock, lowStockThreshold, seoTitle: '', seoDescription: '',
       variants, attributes, reels
     })
   );
@@ -201,41 +195,36 @@
   }
 
   // ── Steps ──────────────────────────────────────────────────────────────────
-  type StepMeta = { key: ProductTab; label: string; optional: boolean; title: string; description: string; tips: string[] };
+  type StepMeta = { key: ProductTab; label: string; optional: boolean; title: string; description: string; tips: string[]; tone: string; icon: GuideIcon };
 
   const STEPS: StepMeta[] = [
     {
-      key: 'basic', label: 'Basic info', optional: false, title: 'Name, price and description',
+      key: 'basic', tone: '#4f46e5', icon: 'tag', label: 'Basic info', optional: false, title: 'Name, price and description',
       description: 'Start with what customers see first. The title and price appear on product cards and at the top of the product page, and the description is shown on the product page to explain what they are buying.',
       tips: ['Add a sale price to show the regular price crossed out.', 'Untick “Published” to keep the product hidden from customers while you finish it.']
     },
     {
-      key: 'images', label: 'Images', optional: true, title: 'Product photos',
+      key: 'images', tone: '#0891b2', icon: 'image', label: 'Images', optional: true, title: 'Product photos',
       description: 'Upload photos of the product. Customers see them in the gallery on the product page, and the first photo is the cover used on product cards and when the link is shared.',
       tips: ['Drag photos to change their order. The first one is the cover.', 'Clear, well-lit photos on a plain background sell best.']
     },
     {
-      key: 'variants', label: 'Variants', optional: true, title: 'Options like size or colour',
+      key: 'variants', tone: '#7c3aed', icon: 'layers', label: 'Variants', optional: true, title: 'Options like size or colour',
       description: 'Add the choices a customer picks before adding to cart, such as Size (S, M, L) or Colour. Each option can have its own extra price, stock and photo.',
       tips: ['Skip this step if the product comes in only one version.', 'Once you add variants, stock is counted per option instead of for the whole product.']
     },
     {
-      key: 'attributes', label: 'Attributes', optional: true, title: 'Product details',
+      key: 'attributes', tone: '#d97706', icon: 'list', label: 'Attributes', optional: true, title: 'Product details',
       description: 'List facts about the product as a name and a value, for example “Material: Cotton” or “Weight: 250 g”. They are shown in the details section of the product page.',
       tips: ['Material and size or weight details get their own spot on the product page.']
     },
     {
-      key: 'inventory', label: 'Inventory', optional: false, title: 'Stock',
+      key: 'inventory', tone: '#059669', icon: 'box', label: 'Inventory', optional: false, title: 'Stock',
       description: 'Enter how many you have. When stock reaches 0 the product shows as “Out of Stock” and can’t be added to cart. You are warned when it drops to the low-stock level.',
       tips: []
     },
     {
-      key: 'seo', label: 'SEO', optional: true, title: 'Search engines and link previews',
-      description: 'Choose how this product looks in Google results and when its link is shared. If you leave these empty, the product title and your store description are used.',
-      tips: ['Keep the title under 60 characters and the description under 160.']
-    },
-    {
-      key: 'reels', label: 'Reels', optional: true, title: 'Product videos',
+      key: 'reels', tone: '#db2777', icon: 'video', label: 'Reels', optional: true, title: 'Product videos',
       description: 'Add YouTube or YouTube Shorts videos of this product. They play in your storefront’s Reels feed with the price and an Add to cart button.',
       tips: ['You can also manage every reel under Admin → Reels.']
     }
@@ -253,7 +242,6 @@
       case 'images': return images.length > 0;
       case 'variants': return variants.length > 0;
       case 'attributes': return attributes.length > 0;
-      case 'seo': return !!(seoTitle.trim() || seoDescription.trim());
       case 'reels': return reels.length > 0;
       default: return true;
     }
@@ -288,6 +276,9 @@
   }
 
   let formEl: HTMLDivElement | null = $state(null);
+  // Steps sit in a sidebar on the left when there is room, and across the top on narrow screens
+  let formWidth = $state(1000);
+  let vertical = $derived(formWidth >= 760);
 
   function goTo(k: ProductTab) {
     if (k === activeTab) return;
@@ -328,29 +319,39 @@
   }
 
   let stepperSteps = $derived<Step[]>(
-    STEPS.map((s) => ({ key: s.key, label: s.label, optional: s.optional, status: statusOf(s.key) }))
+    STEPS.map((s) => ({ key: s.key, label: s.label, optional: s.optional, status: statusOf(s.key), color: s.tone }))
   );
 </script>
 
-<div class="product-form" bind:this={formEl}>
-  <Stepper
-    steps={stepperSteps}
-    current={activeTab}
-    label="Product steps"
-    onselect={(k) => goTo(k as ProductTab)}
-  />
+<div class="product-form" class:vertical bind:this={formEl} bind:clientWidth={formWidth}>
+  <aside class="steps-aside">
+    <div class="steps-sticky">
+      <Stepper
+        steps={stepperSteps}
+        current={activeTab}
+        label="Product steps"
+        orientation={vertical ? 'vertical' : 'horizontal'}
+        onselect={(k) => goTo(k as ProductTab)}
+      />
+    </div>
+  </aside>
 
+  <div class="form-main">
   <!-- Step content -->
   <div class="tab-content">
     <div class="guide-wrap">
-      <StepGuide
-        number={currentIndex + 1}
-        total={STEPS.length}
-        title={currentStep.title}
-        optional={currentStep.optional}
-        description={currentStep.description}
-        tips={currentStep.tips}
-      />
+      {#key activeTab}
+        <StepGuide
+          number={currentIndex + 1}
+          total={STEPS.length}
+          title={currentStep.title}
+          optional={currentStep.optional}
+          description={currentStep.description}
+          tips={currentStep.tips}
+          tone={currentStep.tone}
+          icon={currentStep.icon}
+        />
+      {/key}
     </div>
     <!-- Basic Info -->
     {#if activeTab === 'basic'}
@@ -520,58 +521,6 @@
       </div>
     {/if}
 
-    <!-- SEO -->
-    {#if activeTab === 'seo'}
-      <div class="form-section">
-        <div class="form-field">
-          <label for="f-meta-title">
-            Meta Title
-            <span class="char-count" class:over-limit={metaTitleCount > 60}>
-              {metaTitleCount}/60
-            </span>
-          </label>
-          <input
-            id="f-meta-title"
-            type="text"
-            bind:value={seoTitle}
-            maxlength="60"
-            placeholder="Page title for search engines"
-            class:field-invalid={showErrors && fe.seoTitle}
-          />
-          {#if showErrors && fe.seoTitle}<span class="field-error-msg">{fe.seoTitle}</span>{/if}
-        </div>
-
-        <div class="form-field">
-          <label for="f-meta-desc">
-            Meta Description
-            <span class="char-count" class:over-limit={metaDescCount > 160}>
-              {metaDescCount}/160
-            </span>
-          </label>
-          <textarea
-            id="f-meta-desc"
-            bind:value={seoDescription}
-            maxlength="160"
-            rows="3"
-            placeholder="Brief description for search engines"
-            class:field-invalid={showErrors && fe.seoDescription}
-          ></textarea>
-          {#if showErrors && fe.seoDescription}<span class="field-error-msg">{fe.seoDescription}</span>{/if}
-        </div>
-
-        {#if seoTitle || seoDescription || title}
-          <div class="seo-preview">
-            <div class="seo-preview-label">Google Preview</div>
-            <div class="seo-snippet">
-              <div class="seo-title">{seoTitle || title || 'Page Title'}</div>
-              <div class="seo-url">yourstore.vendwiz.com/products/{urlSlug}</div>
-              <div class="seo-desc">{seoDescription || description || 'No description set.'}</div>
-            </div>
-          </div>
-        {/if}
-      </div>
-    {/if}
-
     <!-- Reels (optional) -->
     {#if activeTab === 'reels'}
       <div class="form-section">
@@ -660,6 +609,7 @@
       </button>
     {/if}
   </div>
+  </div>
 </div>
 
 <style>
@@ -669,11 +619,43 @@
     gap: 0;
     background: #fff;
     border: 1px solid #e5e5e5;
-    border-radius: 10px;
-    overflow: hidden;
+    border-radius: 12px;
+    /* clip (not hidden) so the sticky steps panel and save bar still stick to the page */
+    overflow: clip;
+  }
+
+  /* Wide: steps in a sidebar on the left */
+  .product-form.vertical {
+    display: grid;
+    grid-template-columns: 232px minmax(0, 1fr);
+  }
+  .vertical .steps-aside {
+    border-right: 1px solid #eceef2;
+    background: linear-gradient(180deg, #f8f9ff 0%, #fbfbfd 60%, #fff 100%);
+  }
+  .vertical .steps-sticky {
+    position: sticky;
+    top: 1rem;
+  }
+  .form-main {
+    display: flex;
+    flex-direction: column;
+    min-width: 0;
   }
 
   .guide-wrap { padding: 1.25rem 1.5rem 0; }
+
+  /* Each step's fields fade in when it opens */
+  .form-section {
+    animation: step-in 0.35s cubic-bezier(0.22, 1, 0.36, 1);
+  }
+  @keyframes step-in {
+    from { opacity: 0; transform: translateY(8px); }
+    to { opacity: 1; transform: none; }
+  }
+  @media (prefers-reduced-motion: reduce) {
+    .form-section { animation: none; }
+  }
   .empty-hint { margin: 0; font-size: 0.85rem; color: var(--color-secondary); }
   .reel-row {
     display: flex;
@@ -822,59 +804,6 @@
   .badge-red {
     background: #ffe0e0;
     color: #990000;
-  }
-
-  /* SEO */
-  .char-count {
-    font-weight: 400;
-    font-size: 0.75rem;
-    color: var(--color-secondary);
-    margin-left: auto;
-  }
-
-  .char-count.over-limit {
-    color: #cc3333;
-  }
-
-  .seo-preview {
-    border: 1px solid #e5e5e5;
-    border-radius: 8px;
-    overflow: hidden;
-  }
-
-  .seo-preview-label {
-    background: var(--color-surface);
-    padding: 0.4rem 0.75rem;
-    font-size: 0.75rem;
-    font-weight: 600;
-    color: var(--color-secondary);
-    text-transform: uppercase;
-    letter-spacing: 0.04em;
-    border-bottom: 1px solid #e5e5e5;
-  }
-
-  .seo-snippet {
-    padding: 0.75rem 1rem;
-    display: flex;
-    flex-direction: column;
-    gap: 0.2rem;
-  }
-
-  .seo-title {
-    color: #1a0dab;
-    font-size: 1rem;
-    font-weight: 500;
-  }
-
-  .seo-url {
-    color: #006621;
-    font-size: 0.78rem;
-  }
-
-  .seo-desc {
-    color: #545454;
-    font-size: 0.8rem;
-    line-height: 1.5;
   }
 
   /* Save bar */
