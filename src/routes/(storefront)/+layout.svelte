@@ -1,6 +1,6 @@
 <script lang="ts">
   import { mediaUrl } from '$lib/media';
-  import { cart } from '$lib/stores/cart';
+  import { cart, useCartStore } from '$lib/stores/cart';
   import { darkMode } from '$lib/stores/darkMode';
   import { themeRootCSS, themeDarkCSS } from '$lib/theme/tokens';
   import { themeColorFor } from '$lib/seo';
@@ -49,6 +49,10 @@
   } = $props();
 
   let store = $derived(data.store);
+  // Cart and discount are saved per store; load this store's before any page reads them,
+  // and switch when client-side navigation moves to another store (/store/<slug> routing).
+  useCartStore(data.store.id);
+  $effect.pre(() => useCartStore(store.id));
   // Owner's announcement-bar colours (Settings → Announcement); invalid values fall back to the theme.
   // Not applied on Reels, where the bar is black like the rest of the page.
   let announceStyle = $derived.by(() => {

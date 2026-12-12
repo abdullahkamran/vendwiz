@@ -1,11 +1,11 @@
 import { writable } from 'svelte/store';
 import { browser } from '$app/environment';
 
-const storeSlug = typeof window !== 'undefined'
-  ? window.location.hostname.split('.')[0]
-  : 'default';
-const CART_KEY = `vendwiz_cart_${storeSlug}`;
-const DISCOUNT_KEY = `vendwiz_discount_${storeSlug}`;
+// The cart and discount are kept per store, keyed by store id. Hostnames can't be used:
+// path-based stores (/store/<slug>) share one host, and custom domains can share a first label.
+// The storefront layout calls `useCartStore(store.id)` before anything reads the cart.
+const cartKey = (storeId: string) => `vendwiz_cart_${storeId}`;
+const discountKey = (storeId: string) => `vendwiz_discount_${storeId}`;
 
 /** Most units of a single product/option line a customer can hold in the cart. */
 export const MAX_CART_QTY = 50;
@@ -20,51 +20,77 @@ export interface CartItem {
   variantSelections?: Record<string, string>; // { "Size": "Large", "Color": "Red" }
 }
 
+let activeStoreId: string | null = null;
+
+function readJSON<T>(key: string, fallback: T): T {
+  try {
+    const raw = localStorage.getItem(key);
+    return raw ? (JSON.parse(raw) as T) : fallback;
+  } catch {
+    return fallback;
+  }
+}
+
+function persist(key: (id: string) => string, value: unknown) {
+  if (!browser || !activeStoreId) return;
+  try {
+    if (value == null) localStorage.removeItem(key(activeStoreId));
+    else localStorage.setItem(key(activeStoreId), JSON.stringify(value));
+  } catch {
+    // storage unavailable (private mode / quota): the cart still works for this page view
+  }
+}
+
 function createCart() {
-  const stored = browser ? localStorage.getItem(CART_KEY) : null;
-  const initial: CartItem[] = stored ? JSON.parse(stored) : [];
-  const { subscribe, set, update } = writable<CartItem[]>(initial);
+  const { subscribe, set, update } = writable<CartItem[]>([]);
+
+  const save = (next: CartItem[]) => {
+    persist(cartKey, next);
+    return next;
+  };
 
   return {
     subscribe,
+    /** Internal: replace the in-memory items when the active store changes. */
+    _load(items: CartItem[]) {
+      set(Array.isArray(items) ? items : []);
+    },
     addItem(item: CartItem) {
       update((items) => {
         const key = `${item.productId}_${JSON.stringify(item.variantSelections ?? {})}`;
         const existing = items.find(
           (i) => `${i.productId}_${JSON.stringify(i.variantSelections ?? {})}` === key
         );
-        let next: CartItem[];
         if (existing) {
-          next = items.map((i) =>
-            i === existing ? { ...i, quantity: Math.min(i.quantity + item.quantity, MAX_CART_QTY) } : i
+          return save(
+            items.map((i) =>
+              i === existing ? { ...i, quantity: Math.min(i.quantity + item.quantity, MAX_CART_QTY) } : i
+            )
           );
-        } else {
-          next = [...items, { ...item, quantity: Math.min(item.quantity, MAX_CART_QTY) }];
         }
-        if (browser) localStorage.setItem(CART_KEY, JSON.stringify(next));
-        return next;
+        return save([...items, { ...item, quantity: Math.min(item.quantity, MAX_CART_QTY) }]);
       });
     },
     removeItem(productId: string, variantSelections?: Record<string, string>) {
-      update((items) => {
-        const next = items.filter(
-          (i) =>
-            !(
-              i.productId === productId &&
-              JSON.stringify(i.variantSelections ?? {}) === JSON.stringify(variantSelections ?? {})
-            )
-        );
-        if (browser) localStorage.setItem(CART_KEY, JSON.stringify(next));
-        return next;
-      });
+      update((items) =>
+        save(
+          items.filter(
+            (i) =>
+              !(
+                i.productId === productId &&
+                JSON.stringify(i.variantSelections ?? {}) === JSON.stringify(variantSelections ?? {})
+              )
+          )
+        )
+      );
     },
     updateQuantity(
       productId: string,
       quantity: number,
       variantSelections?: Record<string, string>
     ) {
-      update((items) => {
-        const next =
+      update((items) =>
+        save(
           quantity <= 0
             ? items.filter((i) => i.productId !== productId)
             : items.map((i) =>
@@ -72,14 +98,13 @@ function createCart() {
                 JSON.stringify(i.variantSelections ?? {}) === JSON.stringify(variantSelections ?? {})
                   ? { ...i, quantity: Math.min(quantity, MAX_CART_QTY) }
                   : i
-              );
-        if (browser) localStorage.setItem(CART_KEY, JSON.stringify(next));
-        return next;
-      });
+              )
+        )
+      );
     },
     clear() {
       set([]);
-      if (browser) localStorage.removeItem(CART_KEY);
+      persist(cartKey, null);
     }
   };
 }
@@ -95,21 +120,35 @@ export interface CartDiscount {
 }
 
 function createCartDiscount() {
-  const stored = browser ? localStorage.getItem(DISCOUNT_KEY) : null;
-  const initial: CartDiscount | null = stored ? JSON.parse(stored) : null;
-  const { subscribe, set } = writable<CartDiscount | null>(initial);
+  const { subscribe, set } = writable<CartDiscount | null>(null);
 
   return {
     subscribe,
+    /** Internal: replace the in-memory discount when the active store changes. */
+    _load(discount: CartDiscount | null) {
+      set(discount);
+    },
     apply(discount: CartDiscount) {
       set(discount);
-      if (browser) localStorage.setItem(DISCOUNT_KEY, JSON.stringify(discount));
+      persist(discountKey, discount);
     },
     clear() {
       set(null);
-      if (browser) localStorage.removeItem(DISCOUNT_KEY);
+      persist(discountKey, null);
     }
   };
 }
 
 export const cartDiscount = createCartDiscount();
+
+/**
+ * Point the cart and discount at a store's saved data. Call it from the storefront layout
+ * with the current store's id. It does nothing on the server (the stores are module
+ * singletons shared across requests there) or when the store is already active.
+ */
+export function useCartStore(storeId: string) {
+  if (!browser || !storeId || storeId === activeStoreId) return;
+  activeStoreId = storeId;
+  cart._load(readJSON<CartItem[]>(cartKey(storeId), []));
+  cartDiscount._load(readJSON<CartDiscount | null>(discountKey(storeId), null));
+}
