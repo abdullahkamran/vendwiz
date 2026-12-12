@@ -194,13 +194,14 @@
       {@const p = reel.product}
       {@const isActive = i === activeIndex}
       <section class="reel" data-reel-index={i} aria-label="{p.title} video">
-        <!-- The reel on screen gets a live player and the next one is preloaded; the rest show a thumbnail -->
+        <!-- The reel on screen gets a live player and its neighbours (previous and next) are preloaded,
+             so swiping either way is instant; the rest show a thumbnail -->
         <VideoPlayer
           bind:this={players[reel.id]}
           source={reel.source}
           title="{p.title} video"
           active={isActive}
-          preload={i === activeIndex + 1}
+          preload={Math.abs(i - activeIndex) === 1}
           {muted}
           paused={isActive && paused}
           onTogglePause={() => (paused = !paused)}

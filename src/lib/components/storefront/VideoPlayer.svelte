@@ -7,7 +7,7 @@
    * The parent owns `muted` / `paused` and draws the mute button and progress bar; playback time is
    * reported through `onProgress`, and `seek()` jumps to a point (0–1).
    *
-   * `preload` loads the player before it is on screen (the next reel), so it is ready the moment the
+   * `preload` loads the player before it is on screen (the reels either side of the current one), so it is ready the moment the
    * shopper swipes to it. A preloaded player plays silently in the background and does not report
    * progress; when it becomes active it restarts from the beginning with the parent's sound setting.
    *
@@ -15,9 +15,11 @@
    * ready. If the browser refuses sound (no earlier tap on the page), `onSoundBlocked` is called so the
    * parent can show the video as muted and the shopper can turn sound on with the mute button.
    *
-   * YouTube always shows its own chrome (title, Share, Watch later) while a video starts and while it is
-   * paused, and there is no embed option to turn it off. So the thumbnail covers the player in those
-   * states and is lifted only once the video has been playing long enough for that chrome to fade.
+   * YouTube always shows its own chrome (title bar with Share / Watch later at the top, logo at the
+   * bottom) while a video starts and while it is paused, and there is no embed option to turn it off.
+   * The player is made taller than the box (see `.vp-frame`), so those bars sit in the letterbox
+   * outside the visible area; the thumbnail covers it until the video is actually playing, and
+   * whenever it is paused (YouTube's big play button and "More videos" show then).
    */
   import { onMount } from 'svelte';
   import { reelEmbedUrl, videoThumb, youTubeCommand, YOUTUBE_ORIGIN, type VideoSource } from '$lib/utils/video';
@@ -52,16 +54,18 @@
   let frame = $state<HTMLIFrameElement | null>(null);
   let duration = 0;
 
-  // Covered by the thumbnail until YouTube's start-up / pause chrome has faded
-  const CHROME_FADE_MS = 3000;
+  // Covered by the thumbnail until the video is playing. A short delay lets the first frames paint,
+  // so the thumbnail doesn't fade into a black player. (This used to be 3 s, waiting for YouTube's
+  // title bar to fade; that bar is now cropped off instead.)
+  const REVEAL_MS = 250;
   let revealed = $state(false);
   let revealTimer: ReturnType<typeof setTimeout> | undefined;
   let heardFromPlayer = false;
   let lastTime = 0;
   function onPlayerState(state: number) {
     if (state === 1) {
-      // playing: reveal once the chrome has had time to fade
-      if (!revealed && !revealTimer) revealTimer = setTimeout(() => { revealed = true; revealTimer = undefined; }, CHROME_FADE_MS);
+      // playing: reveal once the first frames are on screen
+      if (!revealed && !revealTimer) revealTimer = setTimeout(() => { revealed = true; revealTimer = undefined; }, REVEAL_MS);
     } else if (state === 2 || state === -1 || state === 5) {
       // paused / not started: YouTube's chrome is showing — cover it
       clearTimeout(revealTimer);
@@ -252,7 +256,13 @@
     transition: opacity 0.3s ease;
   }
   .vp-poster--hidden { opacity: 0; }
+  /* Taller than the box by YouTube's title bar (top) and logo (bottom), so both are cropped off by
+     .vp's overflow: hidden. A vertical video in a tall box keeps its size (the extra height is
+     letterbox); in a wider box it is zoomed slightly. */
   .vp-frame {
+    --vp-crop: 60px;
+    top: calc(-1 * var(--vp-crop));
+    height: calc(100% + 2 * var(--vp-crop));
     border: 0;
     background: transparent;
     pointer-events: none; /* the tap layer handles gestures */
