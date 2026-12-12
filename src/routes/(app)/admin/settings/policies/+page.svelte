@@ -3,16 +3,17 @@
 	import MarkdownEditor from '$lib/components/admin/MarkdownEditor.svelte';
 	import ConfirmDialog from '$lib/components/admin/ConfirmDialog.svelte';
 	import Stepper, { type Step } from '$lib/components/admin/Stepper.svelte';
-	import StepGuide from '$lib/components/admin/StepGuide.svelte';
+	import StepGuide, { type GuideIcon } from '$lib/components/admin/StepGuide.svelte';
 	import type { PageData, ActionData } from './$types';
 	import type { StorePolicy } from '$lib/types';
 
 	let { data, form }: { data: PageData; form: ActionData } = $props();
 
 	// Every page here is optional: an empty one is simply not shown (privacy falls back to a standard text)
-	const policyTypes: { id: string; label: string; description: string; tips: string[] }[] = [
+	const policyTypes: { id: string; label: string; icon: GuideIcon; description: string; tips: string[] }[] = [
 		{
 			id: 'about',
+			icon: 'info',
 			label: 'About Us',
 			description:
 				'Tell customers who you are and why they should buy from you. This becomes your store’s About Us page, linked from the menu and the footer.',
@@ -20,6 +21,7 @@
 		},
 		{
 			id: 'return_refund',
+			icon: 'refresh',
 			label: 'Return & Refund',
 			description:
 				'Explain whether customers can return or exchange items, within how many days, and how refunds are paid. Clear terms build trust and prevent disputes.',
@@ -27,6 +29,7 @@
 		},
 		{
 			id: 'shipping',
+			icon: 'truck',
 			label: 'Shipping Info',
 			description:
 				'Tell customers where you deliver, how long delivery takes and what it costs. This is the page customers read; the fees charged at checkout are set under Shipping & Tax.',
@@ -34,6 +37,7 @@
 		},
 		{
 			id: 'terms',
+			icon: 'file',
 			label: 'Terms of Service',
 			description:
 				'The rules for buying from your store: how orders and payments work, what happens with pricing mistakes or cancelled orders, and your responsibilities.',
@@ -41,6 +45,7 @@
 		},
 		{
 			id: 'faq',
+			icon: 'help',
 			label: 'FAQ',
 			description:
 				'Answer the questions customers ask most, such as sizing, payment methods or delivery. Each question is shown as an expandable item on your FAQ page.',
@@ -48,6 +53,7 @@
 		},
 		{
 			id: 'privacy',
+			icon: 'shield',
 			label: 'Privacy Policy',
 			description:
 				'Explain what customer data your store collects and how it is used. If you leave this empty, a standard privacy policy describing your store’s data is shown instead.',
@@ -56,6 +62,9 @@
 	];
 
 	let activeTab = $state('about');
+	// Steps sit in a sidebar on the left when there is room, and across the top on narrow screens
+	let cardWidth = $state(1000);
+	let vertical = $derived(cardWidth >= 700);
 	let saving = $state(false);
 	// Step the user asked to open while the current one had unsaved changes (waiting for their answer)
 	let pendingTab = $state<string | null>(null);
@@ -144,8 +153,24 @@
 	}
 </script>
 
-<section class="border border-[--color-border] rounded-xl bg-[--color-surface] overflow-hidden">
-	<Stepper {steps} current={activeTab} label="Store pages" onselect={requestStep} />
+<section
+	bind:clientWidth={cardWidth}
+	class="policies-card border border-[--color-border] rounded-xl bg-[--color-surface]"
+	class:vertical
+>
+	<aside class="steps-aside">
+		<div class="steps-sticky">
+			<Stepper
+				{steps}
+				current={activeTab}
+				label="Store pages"
+				orientation={vertical ? 'vertical' : 'horizontal'}
+				onselect={requestStep}
+			/>
+		</div>
+	</aside>
+
+	<div class="min-w-0">
 
 	{#each policyTypes as pt, i}
 		{#if activeTab === pt.id}
@@ -167,7 +192,7 @@
 						advanceAfterSave = false;
 					};
 				}}
-				class="p-6"
+				class="p-6 step-body"
 			>
 				<input type="hidden" name="type" value={pt.id} />
 
@@ -179,6 +204,7 @@
 						optional
 						description={pt.description}
 						tips={pt.tips}
+						icon={pt.icon}
 					>
 						{#if pt.id === 'privacy'}
 							<p class="text-xs text-[--color-text-muted] mt-2 leading-relaxed">
@@ -280,6 +306,7 @@
 			</form>
 		{/if}
 	{/each}
+	</div>
 </section>
 
 <ConfirmDialog
@@ -300,3 +327,44 @@
 	}}
 	oncancel={() => (pendingTab = null)}
 />
+
+<style>
+	/* clip (not hidden) so the sticky steps panel still sticks to the page */
+	.policies-card {
+		overflow: clip;
+	}
+	.steps-aside {
+		background: #fafafa;
+	}
+	/* Wide: steps in a sidebar on the left */
+	.policies-card.vertical {
+		display: grid;
+		grid-template-columns: 220px minmax(0, 1fr);
+	}
+	.vertical .steps-aside {
+		border-right: 1px solid var(--color-border);
+	}
+	.vertical .steps-sticky {
+		position: sticky;
+		top: 1rem;
+	}
+	/* Each page's editor fades in when its step opens */
+	.step-body {
+		animation: step-in 0.35s cubic-bezier(0.22, 1, 0.36, 1);
+	}
+	@keyframes step-in {
+		from {
+			opacity: 0;
+			transform: translateY(8px);
+		}
+		to {
+			opacity: 1;
+			transform: none;
+		}
+	}
+	@media (prefers-reduced-motion: reduce) {
+		.step-body {
+			animation: none;
+		}
+	}
+</style>

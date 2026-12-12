@@ -4,15 +4,26 @@
 	import { goto } from '$app/navigation';
 	import ConfirmDialog from '$lib/components/admin/ConfirmDialog.svelte';
 	import Stepper, { type Step } from '$lib/components/admin/Stepper.svelte';
-	import StepGuide from '$lib/components/admin/StepGuide.svelte';
+	import StepGuide, { type GuideIcon } from '$lib/components/admin/StepGuide.svelte';
 	import type { LayoutData } from './$types';
 
 	let { data, children }: { data: LayoutData; children: any } = $props();
 
 	// Each settings page is one step, saved on its own. Only General is required.
-	const sections = [
+	const sections: {
+		key: string;
+		href: string;
+		label: string;
+		exact?: boolean;
+		optional: boolean;
+		icon: GuideIcon;
+		title: string;
+		description: string;
+		tips: string[];
+	}[] = [
 		{
 			key: 'general',
+			icon: 'store',
 			href: '/admin/settings',
 			label: 'General',
 			exact: true,
@@ -24,6 +35,7 @@
 		},
 		{
 			key: 'social',
+			icon: 'share',
 			href: '/admin/settings/social',
 			label: 'Social',
 			optional: true,
@@ -34,6 +46,7 @@
 		},
 		{
 			key: 'policies',
+			icon: 'file',
 			href: '/admin/settings/policies',
 			label: 'Policies',
 			optional: true,
@@ -44,6 +57,7 @@
 		},
 		{
 			key: 'announcement',
+			icon: 'megaphone',
 			href: '/admin/settings/announcement',
 			label: 'Announcement',
 			optional: true,
@@ -54,6 +68,7 @@
 		},
 		{
 			key: 'payments',
+			icon: 'card',
 			href: '/admin/settings/payments',
 			label: 'Payments',
 			optional: true,
@@ -64,6 +79,7 @@
 		},
 		{
 			key: 'shipping',
+			icon: 'truck',
 			href: '/admin/settings/shipping',
 			label: 'Shipping & Tax',
 			optional: true,
@@ -93,6 +109,10 @@
 			status: data.setupDone[s.key] ? 'done' : 'todo'
 		}))
 	);
+
+	// Steps sit in a sidebar on the left when there is room, and across the top on narrow screens
+	let layoutWidth = $state(1000);
+	let vertical = $derived(layoutWidth >= 820);
 
 	let dirty = $state(false);
 	let pendingHref = $state<string | null>(null);
@@ -130,57 +150,67 @@
 	});
 </script>
 
-<div class="max-w-[760px]">
+<div class="max-w-[1080px]">
 	<h1 class="text-2xl font-bold text-[--color-text] mb-1">Store Settings</h1>
 	<p class="text-sm text-[--color-text-muted] mb-5">
 		Work through each step to set up your store. Only the first step is required; you can come back to any step at
 		any time.
 	</p>
 
-	<div class="border border-[--color-border] rounded-xl overflow-hidden mb-5 bg-[--color-surface]">
-		<Stepper
-			{steps}
-			current={current.key}
-			label="Settings steps"
-			onlinkclick={(e, step) => step.href && handleNavClick(e, step.href)}
-		/>
-	</div>
+	<div bind:clientWidth={layoutWidth} class="settings-steps" class:vertical>
+		<aside class="steps-aside">
+			<Stepper
+				{steps}
+				current={current.key}
+				label="Settings steps"
+				orientation={vertical ? 'vertical' : 'horizontal'}
+				onlinkclick={(e, step) => step.href && handleNavClick(e, step.href)}
+			/>
+		</aside>
 
-	<div class="mb-5">
-		<StepGuide
-			number={currentIndex + 1}
-			total={sections.length}
-			title={current.title}
-			optional={current.optional}
-			description={current.description}
-			tips={current.tips}
-		/>
-	</div>
+		<div class="min-w-0">
+			<div class="mb-5">
+				{#key current.key}
+					<StepGuide
+						number={currentIndex + 1}
+						total={sections.length}
+						title={current.title}
+						optional={current.optional}
+						description={current.description}
+						tips={current.tips}
+						icon={current.icon}
+					/>
+				{/key}
+			</div>
 
-	<!-- oninput/onchange marks the form dirty; onsubmit clears it -->
-	<div oninput={markDirty} onchange={markDirty} onsubmit={clearDirty}>
-		{@render children()}
-	</div>
+			<!-- oninput/onchange marks the form dirty; onsubmit clears it -->
+			{#key current.key}
+				<div class="step-body" oninput={markDirty} onchange={markDirty} onsubmit={clearDirty}>
+					{@render children()}
+				</div>
+			{/key}
 
-	<!-- Step navigation: each page saves with its own button above, these just move between steps -->
-	<div class="flex items-center gap-3 mt-6 pt-4 border-t border-[--color-border]">
-		{#if prev}
-			<a
-				href={prev.href}
-				onclick={(e) => handleNavClick(e, prev.href)}
-				class="text-sm px-3 py-2 rounded-lg text-[--color-text-muted] hover:text-[--color-text] hover:bg-gray-100"
-			>
-				&larr; {prev.label}
-			</a>
-		{/if}
-		<span class="flex-1"></span>
-		{#if next}
-			<a href={next.href} onclick={(e) => handleNavClick(e, next.href)} class="btn btn-secondary">
-				{data.setupDone[current.key] ? 'Next' : current.optional ? 'Skip to' : 'Next'}: {next.label} &rarr;
-			</a>
-		{:else}
-			<a href="/admin" class="btn btn-secondary">Finish &rarr;</a>
-		{/if}
+			<!-- Step navigation: each page saves with its own button above, these just move between steps -->
+			<div class="flex items-center gap-3 mt-6 pt-4 border-t border-[--color-border]">
+				{#if prev}
+					<a
+						href={prev.href}
+						onclick={(e) => handleNavClick(e, prev.href)}
+						class="text-sm px-3 py-2 rounded-lg text-[--color-text-muted] hover:text-[--color-text] hover:bg-gray-100"
+					>
+						&larr; {prev.label}
+					</a>
+				{/if}
+				<span class="flex-1"></span>
+				{#if next}
+					<a href={next.href} onclick={(e) => handleNavClick(e, next.href)} class="btn btn-secondary">
+						{data.setupDone[current.key] ? 'Next' : current.optional ? 'Skip to' : 'Next'}: {next.label} &rarr;
+					</a>
+				{:else}
+					<a href="/admin" class="btn btn-secondary">Finish &rarr;</a>
+				{/if}
+			</div>
+		</div>
 	</div>
 </div>
 
@@ -199,3 +229,44 @@
 	}}
 	oncancel={() => (pendingHref = null)}
 />
+
+<style>
+	.steps-aside {
+		border: 1px solid var(--color-border);
+		border-radius: 12px;
+		background: #fafafa;
+		overflow: hidden;
+		margin-bottom: 1.25rem;
+	}
+	/* Wide: steps in a sticky sidebar on the left */
+	.settings-steps.vertical {
+		display: grid;
+		grid-template-columns: 232px minmax(0, 1fr);
+		gap: 1.5rem;
+		align-items: start;
+	}
+	.vertical .steps-aside {
+		position: sticky;
+		top: 1rem;
+		margin-bottom: 0;
+	}
+	/* Each step's page fades in when it opens */
+	.step-body {
+		animation: step-in 0.35s cubic-bezier(0.22, 1, 0.36, 1);
+	}
+	@keyframes step-in {
+		from {
+			opacity: 0;
+			transform: translateY(8px);
+		}
+		to {
+			opacity: 1;
+			transform: none;
+		}
+	}
+	@media (prefers-reduced-motion: reduce) {
+		.step-body {
+			animation: none;
+		}
+	}
+</style>
