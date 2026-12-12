@@ -2,14 +2,16 @@
  * Shipping fee for an order. Shared by the cart, checkout, the admin preview and the checkout API
  * (which is what actually charges it), so the customer always sees the amount they will pay.
  *
- *   fee = flat rate + (per-item fee × item count, when the cart holds more than perItemMinItems items)
+ *   fee = flat rate + per-item fee × (items over perItemMinItems)
+ *
+ * e.g. flat 350, more than 5 items at 100 each: 7 items → 350 + 2 × 100 = 550.
  *
  * Reaching the free-shipping threshold makes the whole fee zero, per-item charge included.
  */
 export type ShippingRules = {
 	flatRate: number;
 	freeShippingThreshold: number | null;
-	/** Per-item charge applies when the item count is greater than this. null = rule off. */
+	/** Items up to this count ship at the flat rate; each item beyond it adds perItemFee. null = rule off. */
 	perItemMinItems: number | null;
 	perItemFee: number | null;
 	/** Explain the per-item charge to customers in the cart and at checkout. */
@@ -62,10 +64,8 @@ export function calcShipping(rules: ShippingRules, subtotal: number, itemCount: 
 	if (rules.freeShippingThreshold !== null && subtotal >= rules.freeShippingThreshold) {
 		return { fee: 0, perItemExtra: 0, free: true };
 	}
-	const perItemExtra =
-		hasPerItemRule(rules) && itemCount > (rules.perItemMinItems as number)
-			? round2((rules.perItemFee as number) * itemCount)
-			: 0;
+	const extraItems = hasPerItemRule(rules) ? Math.max(0, itemCount - (rules.perItemMinItems as number)) : 0;
+	const perItemExtra = round2((rules.perItemFee as number) * extraItems);
 	return { fee: round2(rules.flatRate + perItemExtra), perItemExtra, free: false };
 }
 
@@ -85,10 +85,12 @@ export function perItemRuleNote(
 	const money = (n: number) => `${currencySymbol} ${n.toLocaleString()}`.trim();
 	const min = rules.perItemMinItems as number;
 	const fee = rules.perItemFee as number;
+	const why = 'larger orders are heavier and cost more to deliver';
 	if (perItemExtra > 0) {
-		return `Includes ${money(perItemExtra)} (${money(fee)} × ${itemCount} items, for more than ${min} items)`;
+		const extra = itemCount - min;
+		return `Includes ${money(perItemExtra)} for ${extra} extra ${extra === 1 ? 'item' : 'items'} (${money(fee)} for each item over ${min}), as ${why}.`;
 	}
-	return `${money(fee)} extra per item on orders of more than ${min} ${min === 1 ? 'item' : 'items'}`;
+	return `Orders of more than ${min} ${min === 1 ? 'item' : 'items'} pay ${money(fee)} extra for each additional item, as ${why}.`;
 }
 
 function round2(n: number): number {

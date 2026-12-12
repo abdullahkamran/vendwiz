@@ -122,8 +122,8 @@
 				<div class="border-t border-[--color-border] pt-4">
 					<p class="text-sm font-medium text-[--color-text] mb-1">Extra charge per item for large orders <span class="font-normal text-[--color-text-muted]">(optional)</span></p>
 					<p class="text-xs text-[--color-text-muted] mb-3">
-						When a customer orders more than a set number of items, add a charge for every item in the cart, on top of the flat fee.
-						Example: more than 5 items, {data.store.currencySymbol} 10 per item, so an order of 6 items pays {data.store.currencySymbol} 60 extra.
+						Larger orders are heavier and cost more to deliver. When a customer orders more than a set number of items, each item over that number adds a charge on top of the flat fee.
+						Example: flat fee {data.store.currencySymbol} 350, more than 5 items, {data.store.currencySymbol} 100 per item. An order of 7 items has 2 extra items, so shipping is 350 + 200 = {data.store.currencySymbol} 550.
 						Leave both blank to turn it off. Free shipping (above) still makes the whole order free.
 					</p>
 					<div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
