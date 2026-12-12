@@ -1795,67 +1795,60 @@
   .sf-footer {
     background: var(--sf-surface, #f8f9fa);
     border-top: 1px solid var(--sf-border, #dee2e6);
-    padding: 40px 0 0;
+    padding: 24px 0 0;
     color: var(--sf-text, #212529);
     transition: background-color 0.35s ease, color 0.35s ease, border-color 0.35s ease;
   }
 
-  /* Mobile: brand on top at the left, lined up with the left link column; link columns in a 2-col
-     grid below. One spacing (--sf-footer-gap) between every section: logo → columns, Our Stores →
-     Customer Care, Customer Care → Follow Us. */
+  /* Mobile: compact, one row of 3 columns — logo (Our Stores under it, if any) | Information |
+     Customer Care + Follow Us. Smaller text and spacing than desktop. */
   .sf-footer-inner {
-    --sf-footer-gap: 28px;
+    --sf-footer-gap: 18px;
     display: grid;
-    grid-template-columns: repeat(2, minmax(0, 1fr));
-    gap: var(--sf-footer-gap) 24px;
-    padding-bottom: 32px;
+    grid-template-columns: minmax(0, 0.8fr) minmax(0, 1fr) minmax(0, 1fr);
+    gap: var(--sf-footer-gap) 16px;
+    align-items: start;
+    padding-bottom: 20px;
   }
-  /* Mobile: Our Stores and Customer Care stack in the left column, Information fills the right,
-     so Customer Care doesn't wait for the longer Information list to end */
+  .sf-footer-brand-col { grid-column: 1; grid-row: 1; }
   .sf-footer-col--stores { grid-column: 1; grid-row: 2; }
-  .sf-footer-col--info { grid-column: 2; grid-row: 2 / span 2; }
-  .sf-footer-col--care { grid-column: 1; }
+  .sf-footer-col--info { grid-column: 2; grid-row: 1 / span 2; }
+  .sf-footer-col--care { grid-column: 3; grid-row: 1 / span 2; }
   .sf-footer-brand-col {
-    grid-column: 1 / -1;
-    grid-row: 1;
     display: flex;
     flex-direction: column;
     align-items: flex-start;
     text-align: left;
     gap: 14px;
-    padding-bottom: var(--sf-footer-gap);
-    border-bottom: 1px solid var(--sf-border, #dee2e6); /* separates the brand from the link columns */
+    min-width: 0;
   }
   /* Desktop: brand + 2 or 3 link columns (Our Stores only when the owner lists some) */
   @media (min-width: 1024px) {
     .sf-footer { padding-top: 56px; }
     .sf-footer-inner {
+      --sf-footer-gap: 28px;
       grid-template-columns: minmax(0, 1.5fr) repeat(var(--sf-footer-cols, 3), minmax(0, 1fr));
       gap: 48px;
       padding-bottom: 48px;
     }
-    .sf-footer-brand-col {
-      grid-column: auto;
-      grid-row: auto;
-      padding-bottom: 0;
-      border-bottom: 0;
-    }
+    .sf-footer-brand-col,
     .sf-footer-col--stores,
     .sf-footer-col--info,
     .sf-footer-col--care { grid-column: auto; grid-row: auto; }
   }
 
-  .sf-footer-brand-link { text-decoration: none; display: inline-flex; }
+  .sf-footer-brand-link { text-decoration: none; display: inline-flex; max-width: 100%; }
   .sf-footer-brand-logo {
     display: block;
-    height: 60px;
+    height: auto;
     width: auto;
-    max-width: 220px;
+    max-height: 56px;
+    max-width: 100%;
     object-fit: contain;
-    object-position: left center; /* a wide logo hugs the left edge, in line with the columns */
+    object-position: left top;
   }
   @media (min-width: 1024px) {
-    .sf-footer-brand-logo { height: 88px; max-width: 300px; }
+    .sf-footer-brand-logo { height: 88px; max-height: 88px; max-width: 300px; }
   }
   .sf-footer-brand-name {
     font-size: 1.375rem;
@@ -1915,6 +1908,18 @@
   }
   .sf-footer-link:hover { color: #e53935; }
   .sf-footer-store--plain:hover { color: var(--sf-muted, #6c757d); } /* not a link: no hover colour */
+
+  /* Mobile: smaller text, icons and spacing so the 3 columns fit on one row (after the base rules
+     so these win) */
+  @media (max-width: 1023px) {
+    .sf-footer-col { gap: 7px; }
+    .sf-footer-heading { font-size: 0.8125rem; margin-bottom: 2px; }
+    .sf-footer-link { font-size: 0.75rem; }
+    .sf-footer-social { flex-wrap: wrap; gap: 6px; }
+    .sf-social-link { width: 26px; height: 26px; }
+    .sf-social-link svg { width: 12px; height: 12px; }
+    .sf-footer-brand-name { font-size: 1rem; overflow-wrap: anywhere; }
+  }
 
   /* Copyright above "Powered by", both centred, on every screen size */
   .sf-footer-bottom {
