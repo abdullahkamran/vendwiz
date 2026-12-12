@@ -16,7 +16,7 @@
     optional = false,
     description,
     tips = [],
-    tone = '#4f46e5',
+    tone = '#16a34a',
     icon = 'info',
     children
   }: {
@@ -106,7 +106,6 @@
     place-items: center;
     color: #fff;
     background: linear-gradient(135deg, var(--tone), color-mix(in srgb, var(--tone) 65%, #000));
-    box-shadow: 0 6px 16px -6px color-mix(in srgb, var(--tone) 70%, transparent);
   }
 
   .body {

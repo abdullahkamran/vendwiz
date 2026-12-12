@@ -9,8 +9,6 @@
     status: StepStatus;
     /** When set, the step is a link (route-based steps such as Settings) */
     href?: string;
-    /** Accent colour for this step (current-step highlight); defaults to the admin accent */
-    color?: string;
   };
 </script>
 
@@ -75,7 +73,7 @@
   <ol bind:this={listEl}>
     {#each steps as step, i (step.key)}
       {@const isCurrent = step.key === current}
-      <li class="step {step.status}" class:current={isCurrent} style={step.color ? `--tone: ${step.color}` : undefined}>
+      <li class="step {step.status}" class:current={isCurrent}>
         {#if step.href}
           <a
             href={step.href}
@@ -138,7 +136,6 @@
   }
 
   li {
-    --tone: var(--color-accent);
     position: relative;
   }
 
@@ -158,7 +155,7 @@
     border-radius: 10px;
   }
   .step-btn:focus-visible {
-    outline: 2px solid var(--tone);
+    outline: 2px solid var(--color-accent);
     outline-offset: 2px;
   }
 
@@ -200,26 +197,11 @@
     color: var(--err);
     animation: shake 0.4s ease;
   }
+  /* Step being edited: darker grey outline, no colour */
   .current.todo .circle,
   .current.skipped .circle {
-    background: var(--tone);
-    border: 2px solid var(--tone);
-    color: #fff;
-  }
-  /* Soft pulsing ring around the step being edited */
-  .current .circle::after {
-    content: '';
-    position: absolute;
-    inset: -2px;
-    border-radius: 50%;
-    border: 2px solid var(--tone);
-    animation: pulse 1.8s ease-out infinite;
-  }
-  .current.done .circle::after {
-    border-color: var(--done);
-  }
-  .current.error .circle::after {
-    border-color: var(--err);
+    border-color: var(--muted);
+    color: var(--color-text);
   }
 
   /* Tick draws itself when a step becomes done */
@@ -373,18 +355,10 @@
     transition: background 0.2s, transform 0.2s;
   }
   .vertical .step-btn:hover {
-    background: color-mix(in srgb, var(--tone) 6%, transparent);
+    background: #f6f7f9;
   }
   .vertical .current .step-btn {
-    background: color-mix(in srgb, var(--tone) 10%, #fff);
-    box-shadow: inset 3px 0 0 var(--tone);
-  }
-  .vertical .current.done .step-btn {
-    box-shadow: inset 3px 0 0 var(--done);
-  }
-  .vertical .current.error .step-btn {
-    background: #fff5f5;
-    box-shadow: inset 3px 0 0 var(--err);
+    background: #eef0f3;
   }
   /* Connector between circles; fills top-to-bottom when the step above is finished */
   .rail {
@@ -409,16 +383,6 @@
     transform: scaleY(1);
   }
 
-  @keyframes pulse {
-    0% {
-      transform: scale(1);
-      opacity: 0.55;
-    }
-    100% {
-      transform: scale(1.6);
-      opacity: 0;
-    }
-  }
   @keyframes pop {
     0% {
       transform: scale(0.6);
@@ -459,7 +423,6 @@
   @media (prefers-reduced-motion: reduce) {
     .circle,
     .tick,
-    .current .circle::after,
     .v-bar-fill,
     .rail-fill,
     .progress-fill {

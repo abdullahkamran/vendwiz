@@ -195,36 +195,36 @@
   }
 
   // ── Steps ──────────────────────────────────────────────────────────────────
-  type StepMeta = { key: ProductTab; label: string; optional: boolean; title: string; description: string; tips: string[]; tone: string; icon: GuideIcon };
+  type StepMeta = { key: ProductTab; label: string; optional: boolean; title: string; description: string; tips: string[]; icon: GuideIcon };
 
   const STEPS: StepMeta[] = [
     {
-      key: 'basic', tone: '#4f46e5', icon: 'tag', label: 'Basic info', optional: false, title: 'Name, price and description',
+      key: 'basic', icon: 'tag', label: 'Basic info', optional: false, title: 'Name, price and description',
       description: 'Start with what customers see first. The title and price appear on product cards and at the top of the product page, and the description is shown on the product page to explain what they are buying.',
       tips: ['Add a sale price to show the regular price crossed out.', 'Untick “Published” to keep the product hidden from customers while you finish it.']
     },
     {
-      key: 'images', tone: '#0891b2', icon: 'image', label: 'Images', optional: true, title: 'Product photos',
+      key: 'images', icon: 'image', label: 'Images', optional: true, title: 'Product photos',
       description: 'Upload photos of the product. Customers see them in the gallery on the product page, and the first photo is the cover used on product cards and when the link is shared.',
       tips: ['Drag photos to change their order. The first one is the cover.', 'Clear, well-lit photos on a plain background sell best.']
     },
     {
-      key: 'variants', tone: '#7c3aed', icon: 'layers', label: 'Variants', optional: true, title: 'Options like size or colour',
+      key: 'variants', icon: 'layers', label: 'Variants', optional: true, title: 'Options like size or colour',
       description: 'Add the choices a customer picks before adding to cart, such as Size (S, M, L) or Colour. Each option can have its own extra price, stock and photo.',
       tips: ['Skip this step if the product comes in only one version.', 'Once you add variants, stock is counted per option instead of for the whole product.']
     },
     {
-      key: 'attributes', tone: '#d97706', icon: 'list', label: 'Attributes', optional: true, title: 'Product details',
+      key: 'attributes', icon: 'list', label: 'Attributes', optional: true, title: 'Product details',
       description: 'List facts about the product as a name and a value, for example “Material: Cotton” or “Weight: 250 g”. They are shown in the details section of the product page.',
       tips: ['Material and size or weight details get their own spot on the product page.']
     },
     {
-      key: 'inventory', tone: '#059669', icon: 'box', label: 'Inventory', optional: false, title: 'Stock',
+      key: 'inventory', icon: 'box', label: 'Inventory', optional: false, title: 'Stock',
       description: 'Enter how many you have. When stock reaches 0 the product shows as “Out of Stock” and can’t be added to cart. You are warned when it drops to the low-stock level.',
       tips: []
     },
     {
-      key: 'reels', tone: '#db2777', icon: 'video', label: 'Reels', optional: true, title: 'Product videos',
+      key: 'reels', icon: 'video', label: 'Reels', optional: true, title: 'Product videos',
       description: 'Add YouTube or YouTube Shorts videos of this product. They play in your storefront’s Reels feed with the price and an Add to cart button.',
       tips: ['You can also manage every reel under Admin → Reels.']
     }
@@ -319,7 +319,7 @@
   }
 
   let stepperSteps = $derived<Step[]>(
-    STEPS.map((s) => ({ key: s.key, label: s.label, optional: s.optional, status: statusOf(s.key), color: s.tone }))
+    STEPS.map((s) => ({ key: s.key, label: s.label, optional: s.optional, status: statusOf(s.key) }))
   );
 </script>
 
@@ -348,7 +348,6 @@
           optional={currentStep.optional}
           description={currentStep.description}
           tips={currentStep.tips}
-          tone={currentStep.tone}
           icon={currentStep.icon}
         />
       {/key}
@@ -631,7 +630,7 @@
   }
   .vertical .steps-aside {
     border-right: 1px solid #eceef2;
-    background: linear-gradient(180deg, #f8f9ff 0%, #fbfbfd 60%, #fff 100%);
+    background: #fafafa;
   }
   .vertical .steps-sticky {
     position: sticky;
