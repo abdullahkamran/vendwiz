@@ -353,15 +353,16 @@
             <span>–{store.currencySymbol} {$cartDiscount.amount.toLocaleString()}</span>
           </div>
         {/if}
-        <div style="display:flex; justify-content:space-between; font-size:0.875rem; margin-bottom:6px;">
+        <div style="display:flex; flex-wrap:wrap; justify-content:space-between; align-items:baseline; column-gap:12px; font-size:0.875rem; margin-bottom:6px;">
           <span style="color:var(--sf-muted);">
             Shipping
             {#if freeShippingThreshold !== null && subtotal < freeShippingThreshold}
               <span style="font-size:0.7rem; display:block; color:var(--sf-muted);">Free over {store.currencySymbol} {freeShippingThreshold.toLocaleString()}</span>
             {/if}
-            {#if perItemNote}<span style="font-size:0.7rem; display:block; color:var(--sf-muted);">{perItemNote}</span>{/if}
           </span>
-          <span style="color:var(--sf-text);">{effectiveShipping === 0 ? 'Free' : `${store.currencySymbol} ${effectiveShipping.toLocaleString()}`}</span>
+          <span style="color:var(--sf-text); white-space:nowrap;">{effectiveShipping === 0 ? 'Free' : `${store.currencySymbol} ${effectiveShipping.toLocaleString()}`}</span>
+          <!-- Own full-width row, so a long note doesn't squeeze the label and amount -->
+          {#if perItemNote}<span style="flex-basis:100%; margin-top:2px; font-size:0.75rem; line-height:1.4; color:var(--sf-muted);">{perItemNote}</span>{/if}
         </div>
         {#if taxAmount > 0}
           <div style="display:flex; justify-content:space-between; font-size:0.875rem; margin-bottom:6px;">

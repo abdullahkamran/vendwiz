@@ -31,7 +31,10 @@ export const load: PageServerLoad = async ({ locals, url }) => {
       .where(and(inArray(categories.parentId, categoryIds), eq(categories.storeId, storeId)));
     conditions.push(or(inArray(products.categoryId, categoryIds), inArray(products.categoryId, childIds))!);
   }
-  if (maxPrice) conditions.push(lte(products.basePrice, maxPrice));
+  // The price customers pay: the sale price when it is a real sale (below the regular price, as
+  // checkout charges it, see saleDiscount in $lib/utils/pricing), else the regular price.
+  const effectivePrice = sql`(case when ${products.salePrice} is not null and ${products.salePrice} < ${products.basePrice} then ${products.salePrice} else ${products.basePrice} end)`;
+  if (maxPrice) conditions.push(lte(effectivePrice, maxPrice));
   // Push in-stock / on-sale as DB-level conditions so count and pagination are accurate
   if (inStockOnly) conditions.push(gt(products.stockQty, 0));
   if (onSaleOnly) conditions.push(isNotNull(products.salePrice));
@@ -39,9 +42,9 @@ export const load: PageServerLoad = async ({ locals, url }) => {
   // Sort order
   const orderBy =
     sort === 'price_asc'
-      ? asc(products.basePrice)
+      ? asc(effectivePrice)
       : sort === 'price_desc'
-        ? desc(products.basePrice)
+        ? desc(effectivePrice)
         : sort === 'az'
           ? asc(products.title)
           : sort === 'za'
@@ -64,7 +67,8 @@ export const load: PageServerLoad = async ({ locals, url }) => {
       })
       .from(products)
       .where(and(...conditions))
-      .orderBy(orderBy)
+      // Tiebreakers keep equal prices / titles in a fixed order, so pages never repeat or skip a product
+      .orderBy(orderBy, desc(products.createdAt), asc(products.id))
       .limit(PAGE_SIZE)
       .offset(offset)
   ]);

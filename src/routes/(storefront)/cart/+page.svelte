@@ -252,9 +252,10 @@
                 {#if freeShippingThreshold !== null && subtotal < freeShippingThreshold}
                   <span class="cart-free-hint">Free over {store.currencySymbol} {freeShippingThreshold.toLocaleString()}</span>
                 {/if}
-                {#if perItemNote}<span class="cart-free-hint">{perItemNote}</span>{/if}
               </span>
               <span class="cart-line-val">{effectiveShipping === 0 ? 'Free' : `${store.currencySymbol} ${effectiveShipping.toLocaleString()}`}</span>
+              <!-- Own full-width row, so a long note doesn't squeeze the label and amount -->
+              {#if perItemNote}<span class="cart-ship-note">{perItemNote}</span>{/if}
             </div>
             {#if taxAmount > 0}
               <div class="cart-summary-line">
@@ -494,9 +495,10 @@
     gap: 10px;
     font-size: 0.875rem;
   }
-  .cart-summary-line { display: flex; justify-content: space-between; }
+  .cart-summary-line { display: flex; flex-wrap: wrap; justify-content: space-between; align-items: baseline; column-gap: 12px; }
   .cart-line-label { color: var(--sf-muted); }
-  .cart-line-val { color: var(--sf-text); }
+  .cart-line-val { color: var(--sf-text); white-space: nowrap; }
+  .cart-ship-note { flex-basis: 100%; margin-top: 2px; font-size: 0.75rem; line-height: 1.4; color: var(--sf-muted); }
   .cart-free-hint { font-size: 0.7rem; display: block; color: var(--sf-muted); }
   .cart-total {
     border-top: 1px solid var(--sf-border);
