@@ -55,8 +55,8 @@
                 type="text"
                 value={row.name}
                 placeholder="e.g. Material"
-                class:field-invalid={showErrors && !row.name.trim()}
-                aria-invalid={showErrors && !row.name.trim()}
+                class:field-invalid={showErrors && !row.name.trim() && !!row.value.trim()}
+                aria-invalid={showErrors && !row.name.trim() && !!row.value.trim()}
                 oninput={(e) => updateName(i, (e.target as HTMLInputElement).value)}
               />
             </td>
@@ -65,8 +65,8 @@
                 type="text"
                 value={row.value}
                 placeholder="e.g. 100% Cotton"
-                class:field-invalid={showErrors && !row.value.trim()}
-                aria-invalid={showErrors && !row.value.trim()}
+                class:field-invalid={showErrors && !row.value.trim() && !!row.name.trim()}
+                aria-invalid={showErrors && !row.value.trim() && !!row.name.trim()}
                 oninput={(e) => updateValue(i, (e.target as HTMLInputElement).value)}
               />
             </td>
@@ -79,8 +79,8 @@
         {/each}
       </tbody>
     </table>
-    {#if showErrors && rows.some((r) => !r.name.trim() || !r.value.trim())}
-      <p class="field-error-msg">Each property needs both a name and a value — fill in the highlighted cells or remove the row.</p>
+    {#if showErrors && rows.some((r) => !r.name.trim() !== !r.value.trim())}
+      <p class="field-error-msg">Each property needs both a name and a value — fill in the highlighted cells or clear the row.</p>
     {/if}
   {:else}
     <p class="empty-msg">No properties yet.</p>

@@ -1,11 +1,12 @@
 import { nanoid } from 'nanoid';
-import { and, eq, inArray, notInArray } from 'drizzle-orm';
+import { and, eq, inArray, notInArray, max } from 'drizzle-orm';
 import { db } from '$lib/server/db';
 import { productReels, products } from '$lib/server/db/schema';
 
 type Executor = Pick<typeof db, 'select' | 'insert' | 'update' | 'delete'>;
 
-export type ReelInput = { id?: string; videoUrl: string; caption?: string | null; sortOrder: number };
+// sortOrder is ignored: order is managed on the Reels page (new reels go to the end of the list)
+export type ReelInput = { id?: string; videoUrl: string; caption?: string | null; sortOrder?: number };
 
 /** True when the store has at least one reel shoppers can see (published reel of a published product). */
 export async function storeHasReels(storeId: string): Promise<boolean> {
@@ -33,12 +34,21 @@ export async function syncProductReels(exec: Executor, storeId: string, productI
 		? new Set((await exec.select({ id: productReels.id }).from(productReels).where(and(scope, inArray(productReels.id, keepIds)))).map((r) => r.id))
 		: new Set<string>();
 
+	// New reels go after every reel in the store; existing ones keep their place
+	let nextOrder: number | null = null;
 	for (const r of reels) {
-		const values = { videoUrl: r.videoUrl.trim(), caption: r.caption?.trim() || null, sortOrder: r.sortOrder };
+		const values = { videoUrl: r.videoUrl.trim(), caption: r.caption?.trim() || null };
 		if (r.id && existing.has(r.id)) {
 			await exec.update(productReels).set(values).where(and(scope, eq(productReels.id, r.id)));
 		} else {
-			await exec.insert(productReels).values({ id: nanoid(), storeId, productId, ...values });
+			if (nextOrder === null) {
+				const [row] = await exec
+					.select({ top: max(productReels.sortOrder) })
+					.from(productReels)
+					.where(eq(productReels.storeId, storeId));
+				nextOrder = (row?.top ?? -1) + 1;
+			}
+			await exec.insert(productReels).values({ id: nanoid(), storeId, productId, ...values, sortOrder: nextOrder++ });
 		}
 	}
 }

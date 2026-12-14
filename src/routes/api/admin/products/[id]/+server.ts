@@ -3,10 +3,11 @@ import { syncProductReels } from '$lib/server/productReels';
 import { json, error } from '@sveltejs/kit';
 import type { RequestHandler } from './$types';
 import { db } from '$lib/server/db';
-import { products, productVariants, productAttributes, productOptionGroups, productOptionValues, orderItems, stores } from '$lib/server/db/schema';
+import { categories, products, productVariants, productAttributes, productOptionGroups, productOptionValues, orderItems, stores } from '$lib/server/db/schema';
 import { getDefaultProduct, repointOrderLinesToDefaultVariant } from '$lib/server/defaults';
 import { eq, and, ne } from 'drizzle-orm';
 import { productSchema } from '$lib/schemas/catalog';
+import { cleanProductBody } from '$lib/utils/productInput';
 import { nanoid } from 'nanoid';
 
 async function getStoreForUser(userId: string) {
@@ -90,7 +91,7 @@ export const PUT: RequestHandler = async ({ params, request, locals }) => {
     return error(400, 'Invalid JSON');
   }
 
-  const parsed = productSchema.safeParse(body);
+  const parsed = productSchema.safeParse(cleanProductBody(body));
   if (!parsed.success) {
     const messages = parsed.error.issues
       .map((i) => `${i.path.map(String).join('.') || 'field'}: ${i.message}`)
@@ -116,6 +117,19 @@ export const PUT: RequestHandler = async ({ params, request, locals }) => {
     attributes,
     reels
   } = parsed.data;
+
+  // Every product needs a category from this store
+  const category = categoryId
+    ? await db
+        .select({ id: categories.id })
+        .from(categories)
+        .where(and(eq(categories.id, categoryId), eq(categories.storeId, store.id), eq(categories.isDefault, false)))
+        .limit(1)
+        .then((r) => r[0] ?? null)
+    : null;
+  if (!category) {
+    return json({ error: 'Please choose a category for this product.' }, { status: 400 });
+  }
 
   if (salePrice !== null && salePrice !== undefined && salePrice >= basePrice) {
     return json({ error: 'Sale price must be lower than the regular price.' }, { status: 400 });

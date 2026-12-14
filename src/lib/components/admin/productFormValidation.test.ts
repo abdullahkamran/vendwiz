@@ -54,3 +54,12 @@ describe('sale price validation', () => {
 		expect(validateProductForm({ ...ok, salePrice: -1 }).fields.salePrice).toBeTruthy();
 	});
 });
+
+describe('category', () => {
+	it('requires a category when the form passes one', () => {
+		const r = validateProductForm({ ...ok, categoryId: '' });
+		expect(r.fields.categoryId).toBeTruthy();
+		expect(r.tabs.has('basic')).toBe(true);
+		expect(validateProductForm({ ...ok, categoryId: 'cat1' }).fields.categoryId).toBeUndefined();
+	});
+});

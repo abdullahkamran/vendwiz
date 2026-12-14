@@ -10,6 +10,7 @@ export type ProductTab = 'basic' | 'media' | 'stock' | 'seo';
 
 export type ProductFormInput = {
 	title: string;
+	categoryId?: string | null;
 	basePrice: number | null | undefined;
 	salePrice?: number | null | undefined;
 	stockQty: number | null | undefined;
@@ -35,9 +36,10 @@ export function isValidSizeChartUrl(url: string | undefined): boolean {
 }
 
 export function validateProductForm(input: ProductFormInput) {
-	const fields: Partial<Record<'title' | 'basePrice' | 'salePrice' | 'stockQty' | 'lowStockThreshold' | 'seoTitle' | 'seoDescription', string>> = {};
+	const fields: Partial<Record<'title' | 'categoryId' | 'basePrice' | 'salePrice' | 'stockQty' | 'lowStockThreshold' | 'seoTitle' | 'seoDescription', string>> = {};
 
 	if (isBlank(input.title)) fields.title = 'Title is required';
+	if (input.categoryId !== undefined && isBlank(input.categoryId)) fields.categoryId = 'Choose a category';
 	if (isBadNumber(input.basePrice)) fields.basePrice = 'Enter a valid price (0 or more)';
 	if (input.salePrice !== null && input.salePrice !== undefined) {
 		if (Number.isNaN(input.salePrice) || input.salePrice < 0) fields.salePrice = 'Enter a valid sale price (0 or more)';
@@ -53,7 +55,7 @@ export function validateProductForm(input: ProductFormInput) {
 	const reelsInvalid = (input.reels ?? []).some((r) => !parseVideoSource(r.videoUrl));
 
 	const tabs = new Set<ProductTab>();
-	if (fields.title || fields.basePrice || fields.salePrice || attributesInvalid) tabs.add('basic');
+	if (fields.title || fields.categoryId || fields.basePrice || fields.salePrice || attributesInvalid) tabs.add('basic');
 	if (reelsInvalid) tabs.add('media');
 	if (variantsInvalid || fields.stockQty || fields.lowStockThreshold) tabs.add('stock');
 	if (fields.seoTitle || fields.seoDescription) tabs.add('seo');

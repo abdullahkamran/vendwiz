@@ -7,6 +7,7 @@
   import StepGuide, { type GuideIcon } from './StepGuide.svelte';
   import { parseVideoSource, videoThumb } from '$lib/utils/video';
   import { sumFirstGroupStock } from '$lib/utils/stock';
+  import { cleanVariants, cleanProperties } from '$lib/utils/productInput';
   import AttributesTable from './AttributesTable.svelte';
 
   // Textarea DOM ref for the description field (used by markdown toolbar)
@@ -119,9 +120,9 @@
   let showErrors = $state(false);
 
   let reels = $state<ReelRow[]>(initialReels.map((r) => ({ ...r })));
+  // Reel order is managed on the Reels page; new reels are added at the end there
   function addReel() {
-    const next = reels.length ? Math.max(...reels.map((r) => Number(r.sortOrder) || 0)) + 1 : 0;
-    reels = [...reels, { videoUrl: '', caption: '', sortOrder: next }];
+    reels = [...reels, { videoUrl: '', caption: '', sortOrder: 0 }];
   }
   function removeReel(i: number) {
     reels = reels.filter((_, idx) => idx !== i);
@@ -138,13 +139,20 @@
     title = (e.target as HTMLInputElement).value;
   }
 
+  // Rows added but left empty count as never added: they are dropped on save and ignored here
+  let filledVariants = $derived(cleanVariants(variants));
+  let filledProperties = $derived(cleanProperties(attributes));
+  // An empty stock or threshold box counts as 0 / the default of 5
+  let ownStock = $derived(Number.isFinite(stockQty) ? stockQty : 0);
+  let threshold = $derived(Number.isFinite(lowStockThreshold) ? lowStockThreshold : 5);
+
   // With variants, inventory is the combined stock of all variant options (read-only here)
-  let variantStock = $derived(sumFirstGroupStock(variants));
-  let effectiveStock = $derived(variantStock ?? stockQty);
+  let variantStock = $derived(sumFirstGroupStock(filledVariants));
+  let effectiveStock = $derived(variantStock ?? ownStock);
 
   function stockStatus(): { label: string; cls: string } {
     if (effectiveStock === 0) return { label: 'Out of Stock', cls: 'badge-red' };
-    if (effectiveStock <= lowStockThreshold) return { label: 'Low Stock', cls: 'badge-yellow' };
+    if (effectiveStock <= threshold) return { label: 'Low Stock', cls: 'badge-yellow' };
     return { label: 'In Stock', cls: 'badge-green' };
   }
 
@@ -157,8 +165,8 @@
 
   let validation = $derived(
     validateProductForm({
-      title, basePrice, salePrice, stockQty: effectiveStock, lowStockThreshold, seoTitle: '', seoDescription: '',
-      variants, attributes, reels
+      title, categoryId, basePrice, salePrice, stockQty: effectiveStock, lowStockThreshold: threshold, seoTitle: '', seoDescription: '',
+      variants: filledVariants, attributes: filledProperties, reels
     })
   );
   let fe = $derived(validation.fields);
@@ -181,13 +189,13 @@
         description,
         isPublished,
         stockQty: effectiveStock,
-        lowStockThreshold,
+        lowStockThreshold: threshold,
         seoTitle,
         seoDescription,
         images: images.map((img, i) => ({ url: img.url, sortOrder: i })),
-        variants,
-        attributes,
-        reels: reels.map((r) => ({ id: r.id, videoUrl: r.videoUrl.trim(), caption: r.caption.trim() || null, sortOrder: Number(r.sortOrder) || 0 }))
+        variants: filledVariants,
+        attributes: filledProperties,
+        reels: reels.map((r) => ({ id: r.id, videoUrl: r.videoUrl.trim(), caption: r.caption.trim() || null }))
       });
       unsaved = false;
     } catch (err) {
@@ -357,13 +365,22 @@
 
         <div class="form-row">
           <div class="form-field">
-            <label for="f-category">Category</label>
-            <select id="f-category" bind:value={categoryId}>
-              <option value="">No category</option>
+            <label for="f-category">Category <span class="required">*</span></label>
+            <select
+              id="f-category"
+              bind:value={categoryId}
+              class:field-invalid={showErrors && fe.categoryId}
+              aria-invalid={showErrors && !!fe.categoryId}
+            >
+              <option value="" disabled>Choose a category</option>
               {#each categories as cat}
                 <option value={cat.id}>{cat.name}</option>
               {/each}
             </select>
+            {#if showErrors && fe.categoryId}<span class="field-error-msg">{fe.categoryId}</span>{/if}
+            {#if categories.length === 0}
+              <span class="field-hint">You have no categories yet. <a href="/admin/categories">Create one first</a>, then come back to add the product.</span>
+            {/if}
           </div>
 
           <div class="form-field">
@@ -420,7 +437,11 @@
         </div>
 
         <div class="form-field">
-          <span class="field-label">Properties</span>
+          <span class="field-label">Properties <span class="sub-optional">(optional)</span></span>
+          <span class="field-hint">
+            Add facts about the product as a name and a value, for example “Material: Cotton” or “Weight: 250 g”.
+            They are shown in the details section of the product page. Rows left empty are ignored.
+          </span>
           <AttributesTable
             attributes={attributes}
             {showErrors}
@@ -481,10 +502,6 @@
                   <label for="f-reel-caption-{i}">Caption (optional)</label>
                   <input id="f-reel-caption-{i}" type="text" maxlength="300" bind:value={reel.caption} placeholder="e.g. Just launched" />
                 </div>
-                <div class="form-field reel-order-field">
-                  <label for="f-reel-order-{i}">Order</label>
-                  <input id="f-reel-order-{i}" type="number" bind:value={reel.sortOrder} />
-                </div>
               </div>
             </div>
             <button type="button" class="btn-delete btn-sm reel-remove" onclick={() => removeReel(i)} aria-label="Remove reel">Remove</button>
@@ -509,15 +526,16 @@
             <input
               id="f-stock"
               type="number"
-              value={effectiveStock}
+              value={variantStock ?? (Number.isFinite(stockQty) ? stockQty : '')}
               oninput={(e) => (stockQty = (e.currentTarget as HTMLInputElement).valueAsNumber)}
               disabled={variantStock !== null}
+              placeholder="0"
               min="0"
               step="1"
               class:field-invalid={showErrors && fe.stockQty}
             />
             {#if variantStock !== null}
-              <span class="field-hint">Calculated from your variants' stock. Change it per option under Variants below.</span>
+              <span class="field-hint">This is the total stock of your variant options. Change it per option under Variants below.</span>
             {/if}
           {#if showErrors && fe.stockQty}<span class="field-error-msg">{fe.stockQty}</span>{/if}
           </div>
@@ -667,7 +685,6 @@
   .reel-fields { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 0.5rem; }
   .reel-meta { display: flex; gap: 0.75rem; flex-wrap: wrap; }
   .reel-caption-field { flex: 1; min-width: 180px; }
-  .reel-order-field { width: 90px; }
   .reel-remove { flex-shrink: 0; }
 
   /* Content */
@@ -709,6 +726,13 @@
     background: #fff;
     width: 100%;
     font-family: inherit;
+  }
+
+  .form-field input:disabled {
+    background: #f3f4f6;
+    color: #6b7280;
+    border-color: #e5e7eb;
+    cursor: not-allowed;
   }
 
   .form-field input:focus,

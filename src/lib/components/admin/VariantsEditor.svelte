@@ -1,6 +1,7 @@
 <script lang="ts">
   import { mediaUrl } from '$lib/media';
   import { isValidSizeChartUrl } from './productFormValidation';
+  import { isEmptyOption } from '$lib/utils/productInput';
   import { addVariant as addVariantUtil, addOptionCarryingStock, updateOptionStock as updateOptionStockUtil, updateOptionColorHex as updateOptionColorHexUtil } from './variantsEditorUtils';
   type VariantOption = { label: string; price_modifier: number; stockQty?: number; colorHex?: string; imageUrl?: string | null };
   type VariantRow = { id?: string; name: string; options: VariantOption[]; sizeChartUrl?: string };
@@ -162,13 +163,13 @@
           <input
             type="text"
             class="variant-name-input"
-            class:field-invalid={showErrors && !variant.name.trim()}
+            class:field-invalid={showErrors && !variant.name.trim() && variant.options.some((o) => !isEmptyOption(o))}
             value={variant.name}
             placeholder="Variant name (e.g. Size, Color)"
-            aria-invalid={showErrors && !variant.name.trim()}
+            aria-invalid={showErrors && !variant.name.trim() && variant.options.some((o) => !isEmptyOption(o))}
             oninput={(e) => updateVariantName(vi, (e.target as HTMLInputElement).value)}
           />
-          {#if showErrors && !variant.name.trim()}
+          {#if showErrors && !variant.name.trim() && variant.options.some((o) => !isEmptyOption(o))}
             <span class="field-error-msg">Variant name is required</span>
           {/if}
         </div>
