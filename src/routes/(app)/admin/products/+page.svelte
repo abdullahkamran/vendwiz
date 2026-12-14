@@ -217,7 +217,6 @@
                   {/if}
                   <div class="min-w-0">
                     <a href="/admin/products/{product.id}" class="adm-link">{product.title}</a>
-                    <div class="adm-small adm-mono truncate">{product.slug}</div>
                   </div>
                 </div>
               </td>
