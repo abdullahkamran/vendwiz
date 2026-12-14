@@ -63,7 +63,7 @@
 	<header class="sticky top-0 z-40 border-b border-black/5 bg-white/80 backdrop-blur-md">
 		<nav class="mx-auto flex max-w-6xl items-center justify-between px-5 py-3.5">
 			<a href="/" class="flex items-center gap-2 text-lg font-extrabold tracking-tight">
-				<img src="/favicon.svg" alt="" class="size-7" />VendWiz
+				<img src="/vendwiz-logo.svg" alt="" class="size-7" />VendWiz
 			</a>
 			<div class="hidden items-center gap-7 text-sm text-gray-600 md:flex">
 				<a href="#how" class="hover:text-[#1a1a2e]">How it works</a>
@@ -261,7 +261,7 @@
 
 	<footer class="border-t border-black/5">
 		<div class="mx-auto flex max-w-6xl flex-col items-center justify-between gap-4 px-5 py-8 text-sm text-gray-500 sm:flex-row">
-			<a href="/" class="flex items-center gap-2 font-bold text-[#1a1a2e]"><img src="/favicon.svg" alt="" class="size-5" />VendWiz</a>
+			<a href="/" class="flex items-center gap-2 font-bold text-[#1a1a2e]"><img src="/vendwiz-logo.svg" alt="" class="size-5" />VendWiz</a>
 			<div class="flex gap-6">
 				<a href="#how" class="hover:text-[#1a1a2e]">How it works</a>
 				<a href="#features" class="hover:text-[#1a1a2e]">Features</a>
