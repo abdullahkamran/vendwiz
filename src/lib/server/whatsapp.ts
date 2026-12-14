@@ -6,10 +6,8 @@
  * (WHATSAPP_API_TOKEN + WHATSAPP_PHONE_NUMBER_ID), it sends via the Cloud API.
  */
 
+import { env } from '$env/dynamic/private';
 import type { OrderWithItems } from '$lib/types';
-
-const WA_TOKEN = process.env.WHATSAPP_API_TOKEN;
-const WA_PHONE_ID = process.env.WHATSAPP_PHONE_NUMBER_ID;
 
 function buildOrderConfirmationMessage(order: OrderWithItems, storeName: string): string {
 	const itemsText = order.items
@@ -52,6 +50,8 @@ export async function sendOrderConfirmationWA(
 	storeName: string,
 	customerPhone: string
 ): Promise<boolean> {
+	const WA_TOKEN = env.WHATSAPP_API_TOKEN;
+	const WA_PHONE_ID = env.WHATSAPP_PHONE_NUMBER_ID;
 	if (!WA_TOKEN || !WA_PHONE_ID) return false;
 
 	const message = buildOrderConfirmationMessage(order, storeName);
