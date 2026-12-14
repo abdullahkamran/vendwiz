@@ -9,7 +9,7 @@
   import { checkAllGroupsSelected, findFirstMissingGroup } from '$lib/utils/product-selection';
   import { combinedStockFromData } from '$lib/utils/stock';
   import { saleDiscount, applySale } from '$lib/utils/pricing';
-  import { parseVideoSource } from '$lib/utils/video';
+  import { parseVideoSource, videoThumb } from '$lib/utils/video';
   import { nativeShare } from '$lib/utils/share';
   import VideoPlayer from '$lib/components/storefront/VideoPlayer.svelte';
   import ProductMedia from '$lib/components/storefront/ProductMedia.svelte';
@@ -26,6 +26,7 @@
   let related = $derived(data.related);
   let store = $derived(data.store);
   let basePath = $derived(data.basePath ?? '');
+  let videoSource = $derived(parseVideoSource(data.videoUrl));
 
   // Image gallery state (AC-8)
   let activeImageIdx = $state(0);
@@ -33,8 +34,11 @@
   // no image of its own — in which case the default product image is shown.
   let colorImageUrl = $state<string | null>(null);
   let activeImage = $derived(colorImageUrl ?? images[activeImageIdx]?.url ?? null);
-  function nextImage() { colorImageUrl = null; activeImageIdx = (activeImageIdx + 1) % Math.max(images.length, 1); }
-  function prevImage() { colorImageUrl = null; activeImageIdx = (activeImageIdx - 1 + Math.max(images.length, 1)) % Math.max(images.length, 1); }
+  // The product's reel (if any) is the gallery's last slide, after the images
+  let galleryCount = $derived(images.length + (videoSource ? 1 : 0));
+  let showingVideo = $derived(!!videoSource && !colorImageUrl && activeImageIdx === images.length);
+  function nextImage() { colorImageUrl = null; activeImageIdx = (activeImageIdx + 1) % Math.max(galleryCount, 1); }
+  function prevImage() { colorImageUrl = null; activeImageIdx = (activeImageIdx - 1 + Math.max(galleryCount, 1)) % Math.max(galleryCount, 1); }
   function selectThumb(i: number) { colorImageUrl = null; activeImageIdx = i; }
 
   // An option is sold out when its own variant row has no stock left.
@@ -142,11 +146,18 @@
   }
 
   // ── Product video: our own controls on the YouTube player (muted autoplay, like Reels) ──
-  let videoSource = $derived(parseVideoSource(data.videoUrl));
   let videoMuted = $state(true);
   let videoPaused = $state(false);
   let videoProgress = $state(0);
   let videoPlayer = $state<VideoPlayer | undefined>();
+  // The same reel as a gallery slide: its own sound / pause state. The video below pauses while
+  // the gallery one is on screen, so the two never play at once.
+  let galleryMuted = $state(true);
+  let galleryPaused = $state(false);
+  // Coming back to the video slide plays it again
+  $effect(() => {
+    if (!showingVideo) galleryPaused = false;
+  });
   function onVideoProgress(t: number, d: number) {
     videoProgress = d > 0 ? Math.min(1, t / d) : 0;
   }
@@ -342,22 +353,50 @@
 <!-- Image gallery (AC-8) -->
 <section class="pdp-gallery">
   <div class="pdp-main-img-wrap" role="button" tabindex="0"
-    onclick={nextImage}
-    onkeydown={(e) => e.key === 'Enter' && nextImage()}
+    onclick={() => { if (!showingVideo) nextImage(); }}
+    onkeydown={(e) => e.key === 'Enter' && !showingVideo && nextImage()}
     aria-label="Next image"
   >
-    <ProductMedia
-      src={activeImage}
-      alt={product.title}
-      shareUrl={$page.url.href}
-      shareTitle="{product.title} | {store.name}"
-    />
-    {#if images.length > 1}
+    {#if showingVideo && videoSource}
+      <!-- Taps on the player pause / play it rather than moving to the next slide -->
+      <!-- svelte-ignore a11y_click_events_have_key_events, a11y_no_static_element_interactions -->
+      <div class="pdp-gallery-video" onclick={(e) => e.stopPropagation()}>
+        <VideoPlayer
+          source={videoSource}
+          title="{product.title} reel"
+          muted={galleryMuted}
+          paused={galleryPaused}
+          onTogglePause={() => (galleryPaused = !galleryPaused)}
+          onSoundBlocked={() => (galleryMuted = true)}
+        />
+        <div class="video-actions">
+          <button class="video-btn" onclick={() => (galleryMuted = !galleryMuted)} aria-label={galleryMuted ? 'Unmute' : 'Mute'}>
+            {#if galleryMuted}
+              <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                <path d="M11 5 6 9H2v6h4l5 4V5z"/><line x1="23" y1="9" x2="17" y2="15"/><line x1="17" y1="9" x2="23" y2="15"/>
+              </svg>
+            {:else}
+              <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                <path d="M11 5 6 9H2v6h4l5 4V5z"/><path d="M15.5 8.5a5 5 0 0 1 0 7"/><path d="M19 5a10 10 0 0 1 0 14"/>
+              </svg>
+            {/if}
+          </button>
+        </div>
+      </div>
+    {:else}
+      <ProductMedia
+        src={activeImage}
+        alt={product.title}
+        shareUrl={$page.url.href}
+        shareTitle="{product.title} | {store.name}"
+      />
+    {/if}
+    {#if galleryCount > 1}
       <button class="pdp-gallery-prev" onclick={(e) => { e.stopPropagation(); prevImage(); }} aria-label="Previous image">‹</button>
       <button class="pdp-gallery-next" onclick={(e) => { e.stopPropagation(); nextImage(); }} aria-label="Next image">›</button>
     {/if}
   </div>
-  {#if images.length > 1}
+  {#if galleryCount > 1}
     <div class="pdp-thumbs">
       {#each images as img, i}
         <button
@@ -370,6 +409,20 @@
           <img src={mediaUrl(img.url)} alt="" />
         </button>
       {/each}
+      {#if videoSource}
+        <button
+          class="pdp-thumb pdp-thumb--video"
+          class:pdp-thumb--active={showingVideo}
+          onclick={() => selectThumb(images.length)}
+          aria-label="Play video"
+          style={showingVideo ? `border-color:var(--sf-primary);` : ''}
+        >
+          <img src={videoThumb(videoSource)} alt="" />
+          <span class="pdp-thumb-play" aria-hidden="true">
+            <svg width="20" height="20" viewBox="0 0 24 24" fill="currentColor"><path d="M8 5v14l11-7z"/></svg>
+          </span>
+        </button>
+      {/if}
     </div>
   {/if}
 </section>
@@ -556,7 +609,7 @@
         source={videoSource}
         title="{product.title} video"
         muted={videoMuted}
-        paused={videoPaused}
+        paused={videoPaused || showingVideo}
         onTogglePause={() => (videoPaused = !videoPaused)}
         onProgress={onVideoProgress}
       />
@@ -790,6 +843,18 @@
     background: none;
   }
   .pdp-thumb img { width: 100%; height: 100%; object-fit: cover; display: block; }
+  .pdp-thumb--video { position: relative; }
+  .pdp-thumb-play {
+    position: absolute;
+    inset: 0;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    color: #fff;
+    background: rgba(0, 0, 0, 0.3);
+    filter: drop-shadow(0 1px 3px rgba(0, 0, 0, 0.5));
+  }
+  .pdp-gallery-video { position: absolute; inset: 0; cursor: default; }
 
   /* ── Info ── */
   .pdp-info { margin-bottom: 24px; }
