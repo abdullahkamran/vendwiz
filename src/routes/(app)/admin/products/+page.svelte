@@ -242,6 +242,9 @@
               </td>
               <td>
                 <div class="adm-row-actions">
+                  {#if product.stockQty <= product.lowStockThreshold}
+                    <a href="/admin/products/{product.id}?step=stock" class="btn btn-primary btn-sm">Restock</a>
+                  {/if}
                   <a href="/admin/products/{product.id}" class="btn btn-secondary btn-sm">Edit</a>
                   <button class="btn btn-delete btn-sm" onclick={() => (deleteTarget = product)}>Delete</button>
                 </div>

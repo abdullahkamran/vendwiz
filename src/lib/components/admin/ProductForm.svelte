@@ -69,6 +69,7 @@
     variants: initialVariants = [],
     attributes: initialAttributes = [],
     reels: initialReels = [],
+    initialStep = 'basic',
     onSave
   }: {
     product?: ProductData | null;
@@ -77,11 +78,13 @@
     variants?: VariantRow[];
     attributes?: AttributeRow[];
     reels?: ReelRow[];
+    // Step to open first, e.g. 'stock' when coming from the Restock button
+    initialStep?: ProductTab;
     onSave: (data: Record<string, unknown>) => Promise<void>;
   } = $props();
 
   // Current step
-  let activeTab = $state<ProductTab>('basic');
+  let activeTab = $state<ProductTab>(initialStep);
 
   // Form state
   let title = $state(product?.title ?? '');
@@ -199,34 +202,19 @@
 
   const STEPS: StepMeta[] = [
     {
-      key: 'basic', icon: 'tag', label: 'Basic info', optional: false, title: 'Name, price and description',
-      description: 'Start with what customers see first. The title and price appear on product cards and at the top of the product page, and the description is shown on the product page to explain what they are buying.',
-      tips: ['Add a sale price to show the regular price crossed out.', 'Untick “Published” to keep the product hidden from customers while you finish it.']
+      key: 'basic', icon: 'tag', label: 'Basic info', optional: false, title: 'Name, price and details',
+      description: 'Start with what customers see first. The title and price appear on product cards and at the top of the product page, and the description and properties are shown on the product page to explain what they are buying.',
+      tips: ['Add a sale price to show the regular price crossed out.', 'Add properties like “Material: Cotton” or “Weight: 250 g”.', 'Untick “Published” to keep the product hidden from customers while you finish it.']
     },
     {
-      key: 'images', icon: 'image', label: 'Images', optional: true, title: 'Product photos',
-      description: 'Upload photos of the product. Customers see them in the gallery on the product page, and the first photo is the cover used on product cards and when the link is shared.',
-      tips: ['Drag photos to change their order. The first one is the cover.', 'Clear, well-lit photos on a plain background sell best.']
+      key: 'media', icon: 'image', label: 'Media', optional: true, title: 'Photos and videos',
+      description: 'Upload photos of the product. Customers see them in the gallery on the product page, and the first photo is the cover used on product cards and when the link is shared. You can also add YouTube videos, which play in your storefront’s Reels feed with the price and an Add to cart button.',
+      tips: ['Drag photos to change their order. The first one is the cover.', 'Clear, well-lit photos on a plain background sell best.', 'You can also manage every reel under Admin → Reels.']
     },
     {
-      key: 'variants', icon: 'layers', label: 'Variants', optional: true, title: 'Options like size or colour',
-      description: 'Add the choices a customer picks before adding to cart, such as Size (S, M, L) or Colour. Each option can have its own extra price, stock and photo.',
-      tips: ['Skip this step if the product comes in only one version.', 'Once you add variants, stock is counted per option instead of for the whole product.']
-    },
-    {
-      key: 'attributes', icon: 'list', label: 'Attributes', optional: true, title: 'Product details',
-      description: 'List facts about the product as a name and a value, for example “Material: Cotton” or “Weight: 250 g”. They are shown in the details section of the product page.',
-      tips: ['Material and size or weight details get their own spot on the product page.']
-    },
-    {
-      key: 'inventory', icon: 'box', label: 'Inventory', optional: false, title: 'Stock',
-      description: 'Enter how many you have. When stock reaches 0 the product shows as “Out of Stock” and can’t be added to cart. You are warned when it drops to the low-stock level.',
-      tips: []
-    },
-    {
-      key: 'reels', icon: 'video', label: 'Reels', optional: true, title: 'Product videos',
-      description: 'Add YouTube or YouTube Shorts videos of this product. They play in your storefront’s Reels feed with the price and an Add to cart button.',
-      tips: ['You can also manage every reel under Admin → Reels.']
+      key: 'stock', icon: 'box', label: 'Stock', optional: false, title: 'Stock and variants',
+      description: 'Enter how many you have. When stock reaches 0 the product shows as “Out of Stock” and can’t be added to cart, and you are warned when it drops to the low-stock level. If the product comes in options like Size or Colour, add them as variants below: each option then has its own price and stock.',
+      tips: ['Skip variants if the product comes in only one version.', 'Once you add variants, stock is counted per option instead of for the whole product.']
     }
   ];
 
@@ -239,10 +227,7 @@
   // Whether the store owner has put anything into an optional step
   function hasContent(k: ProductTab): boolean {
     switch (k) {
-      case 'images': return images.length > 0;
-      case 'variants': return variants.length > 0;
-      case 'attributes': return attributes.length > 0;
-      case 'reels': return reels.length > 0;
+      case 'media': return images.length > 0 || reels.length > 0;
       default: return true;
     }
   }
@@ -434,6 +419,15 @@
           <span class="field-hint">Markdown supported (e.g. **bold**, _italic_, 1. numbered list)</span>
         </div>
 
+        <div class="form-field">
+          <span class="field-label">Properties</span>
+          <AttributesTable
+            attributes={attributes}
+            {showErrors}
+            onChange={(updated) => { attributes = updated; unsaved = true; }}
+          />
+        </div>
+
         <div class="form-field form-field-toggle">
           <label>
             <input type="checkbox" bind:checked={isPublished} />
@@ -443,87 +437,16 @@
       </div>
     {/if}
 
-    <!-- Images -->
-    {#if activeTab === 'images'}
+    <!-- Media: images and reels -->
+    {#if activeTab === 'media'}
       <div class="form-section">
+        <h3 class="sub-title">Images</h3>
         <ImageUploader
           images={images}
           onChange={(updated) => { images = updated; unsaved = true; }}
         />
-      </div>
-    {/if}
 
-    <!-- Variants -->
-    {#if activeTab === 'variants'}
-      <div class="form-section">
-        <VariantsEditor
-          variants={variants}
-          productImages={images}
-          productStock={stockQty}
-          {showErrors}
-          onChange={(updated) => { variants = updated; unsaved = true; }}
-        />
-      </div>
-    {/if}
-
-    <!-- Attributes -->
-    {#if activeTab === 'attributes'}
-      <div class="form-section">
-        <AttributesTable
-          attributes={attributes}
-          {showErrors}
-          onChange={(updated) => { attributes = updated; unsaved = true; }}
-        />
-      </div>
-    {/if}
-
-    <!-- Inventory -->
-    {#if activeTab === 'inventory'}
-      <div class="form-section">
-        <div class="stock-status-row">
-          <span class="stock-label">Current Status:</span>
-          <span class="badge {stockStatus().cls}">{stockStatus().label}</span>
-        </div>
-
-        <div class="form-row">
-          <div class="form-field">
-            <label for="f-stock">Stock Quantity</label>
-            <input
-              id="f-stock"
-              type="number"
-              value={effectiveStock}
-              oninput={(e) => (stockQty = (e.currentTarget as HTMLInputElement).valueAsNumber)}
-              disabled={variantStock !== null}
-              min="0"
-              step="1"
-              class:field-invalid={showErrors && fe.stockQty}
-            />
-            {#if variantStock !== null}
-              <span class="field-hint">Calculated from your variants' stock. Change it per option in the Variants step.</span>
-            {/if}
-          {#if showErrors && fe.stockQty}<span class="field-error-msg">{fe.stockQty}</span>{/if}
-          </div>
-
-          <div class="form-field">
-            <label for="f-threshold">Low Stock Threshold</label>
-            <input
-              id="f-threshold"
-              type="number"
-              bind:value={lowStockThreshold}
-              min="0"
-              step="1"
-              class:field-invalid={showErrors && fe.lowStockThreshold}
-            />
-          {#if showErrors && fe.lowStockThreshold}<span class="field-error-msg">{fe.lowStockThreshold}</span>{/if}
-            <span class="field-hint">Alert when stock falls to or below this number</span>
-          </div>
-        </div>
-      </div>
-    {/if}
-
-    <!-- Reels (optional) -->
-    {#if activeTab === 'reels'}
-      <div class="form-section">
+        <h3 class="sub-title">Reels <span class="sub-optional">(optional)</span></h3>
         {#if reels.length === 0}
           <p class="empty-hint">No reels yet. Paste a YouTube link to add one, or skip this step.</p>
         {/if}
@@ -569,6 +492,60 @@
         {/each}
 
         <button type="button" class="btn-add" onclick={addReel}>+ Add reel</button>
+      </div>
+    {/if}
+
+    <!-- Stock: inventory and variants -->
+    {#if activeTab === 'stock'}
+      <div class="form-section">
+        <div class="stock-status-row">
+          <span class="stock-label">Current Status:</span>
+          <span class="badge {stockStatus().cls}">{stockStatus().label}</span>
+        </div>
+
+        <div class="form-row">
+          <div class="form-field">
+            <label for="f-stock">Stock Quantity</label>
+            <input
+              id="f-stock"
+              type="number"
+              value={effectiveStock}
+              oninput={(e) => (stockQty = (e.currentTarget as HTMLInputElement).valueAsNumber)}
+              disabled={variantStock !== null}
+              min="0"
+              step="1"
+              class:field-invalid={showErrors && fe.stockQty}
+            />
+            {#if variantStock !== null}
+              <span class="field-hint">Calculated from your variants' stock. Change it per option under Variants below.</span>
+            {/if}
+          {#if showErrors && fe.stockQty}<span class="field-error-msg">{fe.stockQty}</span>{/if}
+          </div>
+
+          <div class="form-field">
+            <label for="f-threshold">Low Stock Threshold</label>
+            <input
+              id="f-threshold"
+              type="number"
+              bind:value={lowStockThreshold}
+              min="0"
+              step="1"
+              class:field-invalid={showErrors && fe.lowStockThreshold}
+            />
+          {#if showErrors && fe.lowStockThreshold}<span class="field-error-msg">{fe.lowStockThreshold}</span>{/if}
+            <span class="field-hint">Alert when stock falls to or below this number</span>
+          </div>
+        </div>
+
+        <h3 class="sub-title">Variants <span class="sub-optional">(optional)</span></h3>
+        <VariantsEditor
+          variants={variants}
+          productImages={images}
+          productStock={stockQty}
+          {basePrice}
+          {showErrors}
+          onChange={(updated) => { variants = updated; unsaved = true; }}
+        />
       </div>
     {/if}
   </div>
@@ -656,6 +633,14 @@
   @media (prefers-reduced-motion: reduce) {
     .form-section { animation: none; }
   }
+  .sub-title {
+    margin: 0.5rem 0 -0.5rem;
+    font-size: 0.95rem;
+    font-weight: 700;
+  }
+  .sub-title:first-child { margin-top: 0; }
+  .sub-optional { font-weight: 400; font-size: 0.8rem; color: var(--color-secondary); }
+  .field-label { font-weight: 600; font-size: 0.85rem; color: var(--color-text); }
   .empty-hint { margin: 0; font-size: 0.85rem; color: var(--color-secondary); }
   .reel-row {
     display: flex;

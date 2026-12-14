@@ -2,6 +2,7 @@
   import type { PageData } from './$types';
   import ProductForm from '$lib/components/admin/ProductForm.svelte';
   import type { Category } from '$lib/server/db/schema';
+  import { page } from '$app/state';
 
   let { data }: { data: PageData } = $props();
 
@@ -79,6 +80,9 @@
     value: a.value
   }));
 
+  // ?step=stock (from the Restock button) opens the Stock step directly
+  const initialStep = page.url.searchParams.get('step') === 'stock' ? 'stock' : 'basic';
+
   let saveMessage = $state('');
 
   async function handleSave(formData: Record<string, unknown>) {
@@ -120,6 +124,7 @@
     variants={variantRows}
     attributes={attributeRows}
     reels={data.reels}
+    {initialStep}
     onSave={handleSave}
   />
 </div>

@@ -5,7 +5,8 @@
  */
 import { parseVideoSource } from '$lib/utils/video';
 
-export type ProductTab = 'basic' | 'images' | 'variants' | 'attributes' | 'inventory' | 'seo' | 'reels';
+// Product form steps: Basic info (with properties), Media (images and reels), Stock (stock and variants)
+export type ProductTab = 'basic' | 'media' | 'stock' | 'seo';
 
 export type ProductFormInput = {
 	title: string;
@@ -52,15 +53,13 @@ export function validateProductForm(input: ProductFormInput) {
 	const reelsInvalid = (input.reels ?? []).some((r) => !parseVideoSource(r.videoUrl));
 
 	const tabs = new Set<ProductTab>();
-	if (fields.title || fields.basePrice || fields.salePrice) tabs.add('basic');
-	if (variantsInvalid) tabs.add('variants');
-	if (attributesInvalid) tabs.add('attributes');
-	if (reelsInvalid) tabs.add('reels');
-	if (fields.stockQty || fields.lowStockThreshold) tabs.add('inventory');
+	if (fields.title || fields.basePrice || fields.salePrice || attributesInvalid) tabs.add('basic');
+	if (reelsInvalid) tabs.add('media');
+	if (variantsInvalid || fields.stockQty || fields.lowStockThreshold) tabs.add('stock');
 	if (fields.seoTitle || fields.seoDescription) tabs.add('seo');
 
 	return { fields, tabs, valid: tabs.size === 0 };
 }
 
 /** Tabs in display order, used to jump to the first one with a problem. */
-export const TAB_ORDER: ProductTab[] = ['basic', 'images', 'variants', 'attributes', 'inventory', 'seo', 'reels'];
+export const TAB_ORDER: ProductTab[] = ['basic', 'media', 'stock', 'seo'];

@@ -15,7 +15,8 @@
     onChange,
     showErrors = false,
     productImages = [],
-    productStock = 0
+    productStock = 0,
+    basePrice = 0
   }: {
     variants: VariantRow[];
     onChange: (variants: VariantRow[]) => void;
@@ -25,7 +26,12 @@
     productImages?: { url: string }[];
     // The product's own stock, given to the first option added so inventory isn't reset to 0
     productStock?: number;
+    // The product's base price; an option's price is stored as the difference from it
+    basePrice?: number;
   } = $props();
+
+  const base = $derived(Number(basePrice) || 0);
+  const round2 = (n: number) => Math.round(n * 100) / 100;
 
   let rows = $state<VariantRow[]>(
     variants.map((v) => ({
@@ -81,8 +87,10 @@
     onChange(rows);
   }
 
-  function updateOptionModifier(vi: number, oi: number, modStr: string) {
-    const price_modifier = parseFloat(modStr) || 0;
+  // The Price field shows the option's full price; empty means it costs the same as the product
+  function updateOptionPrice(vi: number, oi: number, priceStr: string) {
+    const price = parseFloat(priceStr);
+    const price_modifier = Number.isNaN(price) ? 0 : round2(price - base);
     rows = rows.map((r, i) =>
       i === vi
         ? {
@@ -176,7 +184,7 @@
               {#if isColorGroup(variant.name)}<th>Color</th>{/if}
               <th>Option Label</th>
               <th>Image (optional)</th>
-              <th>Price Modifier</th>
+              <th>Price</th>
               <th>Stock</th>
               <th></th>
             </tr>
@@ -275,11 +283,13 @@
                 <td>
                   <input
                     type="number"
-                    value={option.price_modifier}
+                    value={round2(base + (option.price_modifier ?? 0))}
+                    min="0"
                     step="0.01"
-                    placeholder="0.00"
-                    oninput={(e) =>
-                      updateOptionModifier(vi, oi, (e.target as HTMLInputElement).value)}
+                    placeholder={String(base)}
+                    title="Leave empty to use the product price"
+                    onchange={(e) =>
+                      updateOptionPrice(vi, oi, (e.target as HTMLInputElement).value)}
                   />
                 </td>
                 <td>

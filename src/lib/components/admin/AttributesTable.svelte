@@ -42,7 +42,7 @@
     <table>
       <thead>
         <tr>
-          <th>Attribute Name</th>
+          <th>Property</th>
           <th>Value</th>
           <th></th>
         </tr>
@@ -80,13 +80,13 @@
       </tbody>
     </table>
     {#if showErrors && rows.some((r) => !r.name.trim() || !r.value.trim())}
-      <p class="field-error-msg">Each attribute needs both a name and a value — fill in the highlighted cells or remove the row.</p>
+      <p class="field-error-msg">Each property needs both a name and a value — fill in the highlighted cells or remove the row.</p>
     {/if}
   {:else}
-    <p class="empty-msg">No attributes yet.</p>
+    <p class="empty-msg">No properties yet.</p>
   {/if}
 
-  <button type="button" class="btn-add" onclick={addRow}>+ Add Attribute</button>
+  <button type="button" class="btn-add" onclick={addRow}>+ Add Property</button>
 </div>
 
 <style>

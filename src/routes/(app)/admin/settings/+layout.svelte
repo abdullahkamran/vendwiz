@@ -45,15 +45,15 @@
 			tips: ['Have a physical shop? Add it under “Our Stores” with a map link.']
 		},
 		{
-			key: 'policies',
-			icon: 'file',
-			href: '/admin/settings/policies',
-			label: 'Policies',
+			key: 'payments',
+			icon: 'card',
+			href: '/admin/settings/payments',
+			label: 'Payments',
 			optional: true,
-			title: 'About Us and store policies',
+			title: 'How customers pay',
 			description:
-				'Write the pages customers check before buying: your About Us story, returns, shipping, terms, FAQ and privacy. Each one gets its own page linked from your storefront.',
-			tips: ['Go through them one at a time below. Each page is saved separately.']
+				'Cash on delivery is always available. Add your bank details to also let customers pay by bank transfer; they are shown at checkout and in the order confirmation.',
+			tips: []
 		},
 		{
 			key: 'announcement',
@@ -67,17 +67,6 @@
 			tips: []
 		},
 		{
-			key: 'payments',
-			icon: 'card',
-			href: '/admin/settings/payments',
-			label: 'Payments',
-			optional: true,
-			title: 'How customers pay',
-			description:
-				'Cash on delivery is always available. Add your bank details to also let customers pay by bank transfer; they are shown at checkout and in the order confirmation.',
-			tips: []
-		},
-		{
 			key: 'shipping',
 			icon: 'truck',
 			href: '/admin/settings/shipping',
@@ -87,6 +76,17 @@
 			description:
 				'Set the delivery fee added to each order, an optional order amount for free delivery, and any tax. Customers see these in the cart and at checkout.',
 			tips: ['Use the order total preview at the bottom to check what customers will pay.']
+		},
+		{
+			key: 'policies',
+			icon: 'file',
+			href: '/admin/settings/policies',
+			label: 'Policies',
+			optional: true,
+			title: 'About Us and store policies',
+			description:
+				'Write the pages customers check before buying: your About Us story, returns, shipping, terms, FAQ and privacy. Each one gets its own page linked from your storefront.',
+			tips: ['Go through them one at a time below. Each page is saved separately.']
 		},
 		{
 			key: 'domain',

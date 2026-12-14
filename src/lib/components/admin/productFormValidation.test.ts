@@ -17,15 +17,15 @@ describe('validateProductForm', () => {
 	});
 	it('flags an unnamed variant (the reported bug)', () => {
 		const r = validateProductForm({ ...ok, variants: [{ name: 'Size' }, { name: '' }] });
-		expect(r.tabs.has('variants')).toBe(true);
+		expect(r.tabs.has('stock')).toBe(true);
 	});
 	it('flags attribute rows missing a name or value', () => {
-		expect(validateProductForm({ ...ok, attributes: [{ name: 'A', value: '' }] }).tabs.has('attributes')).toBe(true);
+		expect(validateProductForm({ ...ok, attributes: [{ name: 'A', value: '' }] }).tabs.has('basic')).toBe(true);
 	});
 	it('flags over-long SEO fields and bad inventory numbers', () => {
 		const r = validateProductForm({ ...ok, seoTitle: 'x'.repeat(61), stockQty: -1 });
 		expect(r.tabs.has('seo')).toBe(true);
-		expect(r.tabs.has('inventory')).toBe(true);
+		expect(r.tabs.has('stock')).toBe(true);
 	});
 });
 
