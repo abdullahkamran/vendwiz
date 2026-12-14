@@ -79,7 +79,7 @@
 
 		<p class="text-xs text-[--color-text-muted] mt-4">
 			{#if data.store.whatsapp}
-				Customers are asked to send their payment screenshot to your WhatsApp number
+				Customers would be asked to send their payment screenshot to your WhatsApp number
 				<strong>{data.store.whatsapp}</strong>.
 			{:else}
 				Customers are asked to send their payment screenshot to you on WhatsApp. Add your WhatsApp number under

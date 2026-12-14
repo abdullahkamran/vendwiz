@@ -12,8 +12,10 @@ export const IMAGE_REF = new RegExp(
 
 export const categorySchema = z.object({
   name: z.string().min(1).max(100),
-  slug: z.string().min(1).max(100).regex(/^[a-z0-9-]+$/),
-  sortOrder: z.number().int().default(0),
+  // Made from the name on create and kept on edit; owners don't set it (see $lib/server/productSlug)
+  slug: z.string().min(1).max(100).regex(/^[a-z0-9-]+$/).optional(),
+  // Owners set the order by dragging on the Categories page; new categories go to the end
+  sortOrder: z.number().int().optional(),
   parentId: z.string().nullable().optional(),
   imageUrl: z
     .string()

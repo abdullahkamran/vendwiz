@@ -48,7 +48,7 @@ export const load: PageServerLoad = async ({ params, locals }) => {
   const [variants, attributes, allCategories, optionGroupRows, reels] = await Promise.all([
     db.select().from(productVariants).where(eq(productVariants.productId, params.id)),
     db.select().from(productAttributes).where(eq(productAttributes.productId, params.id)),
-    db.select().from(categories).where(and(eq(categories.storeId, store.id), eq(categories.isDefault, false))).orderBy(asc(categories.sortOrder)),
+    db.select().from(categories).where(and(eq(categories.storeId, store.id), eq(categories.isDefault, false))).orderBy(asc(categories.sortOrder), asc(categories.createdAt)),
     db.select().from(productOptionGroups).where(eq(productOptionGroups.productId, params.id)),
     db
       .select({ id: productReels.id, videoUrl: productReels.videoUrl, caption: productReels.caption, sortOrder: productReels.sortOrder })

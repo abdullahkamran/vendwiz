@@ -733,8 +733,8 @@
 							<td class="py-2 text-right font-medium text-red-600">{p.stock}</td>
 							<td class="py-2 text-right text-gray-500">{p.threshold}</td>
 							<td class="py-2 text-right">
-								<a href="/admin/products/{p.id}" class="btn btn-secondary btn-sm">
-									Edit
+								<a href="/admin/products/{p.id}?step=stock" class="btn btn-primary btn-sm">
+									Restock
 								</a>
 							</td>
 						</tr>

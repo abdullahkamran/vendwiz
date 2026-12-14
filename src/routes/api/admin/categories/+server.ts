@@ -2,7 +2,8 @@ import { json, error } from '@sveltejs/kit';
 import type { RequestHandler } from './$types';
 import { db } from '$lib/server/db';
 import { categories, stores } from '$lib/server/db/schema';
-import { eq, and, asc } from 'drizzle-orm';
+import { eq, and, asc, max } from 'drizzle-orm';
+import { uniqueCategorySlug } from '$lib/server/productSlug';
 import { nanoid } from 'nanoid';
 import { categorySchema } from '$lib/schemas/catalog';
 
@@ -30,7 +31,7 @@ export const GET: RequestHandler = async ({ locals }) => {
     .select()
     .from(categories)
     .where(and(eq(categories.storeId, store.id), eq(categories.isDefault, false)))
-    .orderBy(asc(categories.sortOrder), asc(categories.name));
+    .orderBy(asc(categories.sortOrder), asc(categories.createdAt));
 
   return json(rows);
 };
@@ -57,7 +58,15 @@ export const POST: RequestHandler = async ({ request, locals }) => {
     return json({ error: 'Validation failed', issues: parsed.error.issues }, { status: 400 });
   }
 
-  const { name, slug, sortOrder, parentId, imageUrl } = parsed.data;
+  const { name, parentId, imageUrl } = parsed.data;
+
+  // The slug is made from the name (unique in the store); the category goes after all others
+  const slug = parsed.data.slug ?? (await uniqueCategorySlug(store.id, name));
+  const [last] = await db
+    .select({ top: max(categories.sortOrder) })
+    .from(categories)
+    .where(and(eq(categories.storeId, store.id), eq(categories.isDefault, false)));
+  const sortOrder = parsed.data.sortOrder ?? (last?.top ?? -1) + 1;
 
   const [created] = await db
     .insert(categories)
@@ -66,7 +75,7 @@ export const POST: RequestHandler = async ({ request, locals }) => {
       storeId: store.id,
       name,
       slug,
-      sortOrder: sortOrder ?? 0,
+      sortOrder,
       parentId: parentId ?? null,
       imageUrl: imageUrl ?? null
     })

@@ -570,7 +570,7 @@
 
   <!-- Sticky footer: step navigation and save -->
   <div class="save-bar">
-    <button type="button" class="btn-ghost" onclick={back} disabled={currentIndex === 0}>
+    <button type="button" class="btn-secondary" onclick={back} disabled={currentIndex === 0}>
       &larr; Back
     </button>
 

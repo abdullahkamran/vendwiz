@@ -207,7 +207,7 @@
 					<a
 						href={prev.href}
 						onclick={(e) => handleNavClick(e, prev.href)}
-						class="text-sm px-3 py-2 rounded-lg text-[--color-text-muted] hover:text-[--color-text] hover:bg-gray-100"
+						class="btn btn-secondary"
 					>
 						&larr; {prev.label}
 					</a>

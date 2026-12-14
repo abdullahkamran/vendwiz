@@ -24,7 +24,7 @@ export const load: PageServerLoad = async ({ locals }) => {
     .select()
     .from(categories)
     .where(and(eq(categories.storeId, store.id), eq(categories.isDefault, false)))
-    .orderBy(asc(categories.sortOrder), asc(categories.name));
+    .orderBy(asc(categories.sortOrder), asc(categories.createdAt));
 
   return { categories: allCategories, store };
 };

@@ -23,7 +23,7 @@ export const load: LayoutServerLoad = async ({ locals, url }) => {
       .select()
       .from(categories)
       .where(and(eq(categories.storeId, store.id), eq(categories.isDefault, false)))
-      .orderBy(asc(categories.sortOrder), asc(categories.name)),
+      .orderBy(asc(categories.sortOrder), asc(categories.createdAt)),
     storeHasReels(store.id)
   ]);
 

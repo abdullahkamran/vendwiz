@@ -2,7 +2,7 @@
   import { mediaUrl } from '$lib/media';
   import type { PageData } from './$types';
   import { IMAGE_REF } from '$lib/schemas/catalog';
-  import { slugify } from '$lib/utils/slug';
+  import { moveItem } from '$lib/utils/reorder';
 
   let { data }: { data: PageData } = $props();
 
@@ -27,9 +27,7 @@
 
   // Form fields
   let formName = $state('');
-  let formSlug = $state('');
   let formParentId = $state<string>('');
-  let formSortOrder = $state(0);
   let formImageUrl = $state('');
   let fileInput = $state<HTMLInputElement | null>(null);
   let uploadingImage = $state(false);
@@ -37,9 +35,7 @@
   let formError = $state('');
   // Per-field validation messages, shown once a save has been attempted
   let nameError = $state('');
-  let slugError = $state('');
   let saving = $state(false);
-  let slugManuallyEdited = $state(false);
 
   // Root categories (no parent) for the parent selector
   let rootCategories = $derived(categories.filter((c) => !c.parentId));
@@ -47,30 +43,22 @@
   function openNew() {
     editingCategory = null;
     formName = '';
-    formSlug = '';
     formParentId = '';
-    formSortOrder = categories.length;
     formImageUrl = '';
     imageError = '';
     formError = '';
     nameError = '';
-    slugError = '';
-    slugManuallyEdited = false;
     showModal = true;
   }
 
   function openEdit(cat: Category) {
     editingCategory = cat;
     formName = cat.name;
-    formSlug = cat.slug;
     formParentId = cat.parentId ?? '';
-    formSortOrder = cat.sortOrder;
     formImageUrl = cat.imageUrl ?? '';
     imageError = '';
     formError = '';
     nameError = '';
-    slugError = '';
-    slugManuallyEdited = true;
     showModal = true;
   }
 
@@ -79,21 +67,37 @@
     editingCategory = null;
     formError = '';
     nameError = '';
-    slugError = '';
   }
 
   function handleNameInput(e: Event) {
     formName = (e.target as HTMLInputElement).value;
     if (nameError && formName.trim()) nameError = '';
-    if (!slugManuallyEdited) {
-      formSlug = slugify(formName);
-    }
   }
 
-  function handleSlugInput(e: Event) {
-    formSlug = (e.target as HTMLInputElement).value;
-    slugManuallyEdited = true;
-    if (slugError) slugError = '';
+  // Drag a row to change the order categories appear in (store menu and filters)
+  let dragIndex = $state<number | null>(null);
+  let overIndex = $state<number | null>(null);
+  let orderError = $state('');
+
+  async function dropAt(to: number) {
+    const from = dragIndex;
+    dragIndex = null;
+    overIndex = null;
+    if (from === null || from === to) return;
+    const previous = categories;
+    categories = moveItem(categories, from, to).map((c, i) => ({ ...c, sortOrder: i }));
+    orderError = '';
+    try {
+      const res = await fetch('/api/admin/categories/reorder', {
+        method: 'PUT',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify(categories.map((c) => ({ id: c.id, sortOrder: c.sortOrder })))
+      });
+      if (!res.ok) throw new Error();
+    } catch {
+      categories = previous;
+      orderError = 'Could not save the new order. Please try again.';
+    }
   }
 
   /** Uploads a picture from the owner's computer and fills the field with its address */
@@ -126,12 +130,7 @@
 
   async function saveCategory() {
     nameError = formName.trim() ? '' : 'Name is required';
-    slugError = !formSlug.trim()
-      ? 'Slug is required'
-      : /^[a-z0-9-]+$/.test(formSlug.trim())
-        ? ''
-        : 'Use lowercase letters, numbers and hyphens only';
-    if (nameError || slugError) {
+    if (nameError) {
       formError = 'Please fix the fields highlighted in red.';
       return;
     }
@@ -147,13 +146,10 @@
     saving = true;
     formError = '';
     nameError = '';
-    slugError = '';
 
     const payload = {
       name: formName.trim(),
-      slug: formSlug.trim(),
       parentId: formParentId || null,
-      sortOrder: formSortOrder,
       imageUrl: formImageUrl.trim() || null
     };
 
@@ -222,12 +218,14 @@
   <div class="adm-head">
     <div>
       <h1 class="adm-title">Categories</h1>
-      <p class="adm-sub">Group your products. Sub-categories sit under a main category in your store's menu.</p>
+      <p class="adm-sub">Group your products. Sub-categories sit under a main category in your store's menu. Drag a row by its handle to change the order.</p>
     </div>
     <div class="adm-actions">
       <button class="btn btn-primary" onclick={openNew}>+ New category</button>
     </div>
   </div>
+
+  {#if orderError}<div class="adm-alert adm-alert--red">{orderError}</div>{/if}
 
   <div class="adm-table-wrap">
     {#if categories.length === 0}
@@ -243,16 +241,25 @@
       <table class="adm-table">
         <thead>
           <tr>
+            <th class="drag-col"><span class="sr-only">Drag to reorder</span></th>
             <th>Category</th>
-            <th>Slug</th>
             <th>Parent</th>
-            <th class="adm-num">Sort order</th>
             <th class="adm-num"><span class="sr-only">Actions</span></th>
           </tr>
         </thead>
         <tbody>
-          {#each categories as cat}
-            <tr>
+          {#each categories as cat, i (cat.id)}
+            <tr
+              draggable="true"
+              class:dragging={dragIndex === i}
+              class:drop-target={overIndex === i && dragIndex !== i}
+              ondragstart={(e) => { dragIndex = i; e.dataTransfer?.setData('text/plain', cat.id); if (e.dataTransfer) e.dataTransfer.effectAllowed = 'move'; }}
+              ondragover={(e) => { e.preventDefault(); overIndex = i; }}
+              ondragleave={() => { if (overIndex === i) overIndex = null; }}
+              ondrop={(e) => { e.preventDefault(); dropAt(i); }}
+              ondragend={() => { dragIndex = null; overIndex = null; }}
+            >
+              <td class="drag-col"><span class="drag-handle" title="Drag to reorder" aria-hidden="true">⠿</span></td>
               <td>
                 <div class="flex items-center gap-3" class:child-indent={!!cat.parentId}>
                   {#if cat.parentId}<span class="adm-muted" aria-hidden="true">↳</span>{/if}
@@ -264,7 +271,6 @@
                   <span class="adm-strong">{cat.name}</span>
                 </div>
               </td>
-              <td><span class="adm-mono adm-muted">{cat.slug}</span></td>
               <td>
                 {#if cat.parentId}
                   <span class="adm-badge adm-badge--gray adm-badge--plain">{getParentName(cat.parentId ?? null)}</span>
@@ -272,7 +278,6 @@
                   <span class="adm-muted">Main category</span>
                 {/if}
               </td>
-              <td class="adm-num adm-muted">{cat.sortOrder}</td>
               <td>
                 <div class="adm-row-actions">
                   <button class="btn btn-secondary btn-sm" onclick={() => openEdit(cat)}>Edit</button>
@@ -311,21 +316,6 @@
         </div>
 
         <div class="form-field">
-          <label for="cat-slug">Slug <span class="required">*</span></label>
-          <input
-            id="cat-slug"
-            type="text"
-            value={formSlug}
-            oninput={handleSlugInput}
-            placeholder="e.g. mens-clothing"
-            class:field-invalid={slugError}
-            aria-invalid={!!slugError}
-          />
-          {#if slugError}<span class="field-error-msg">{slugError}</span>{/if}
-          <span class="field-hint">Lowercase, hyphens only</span>
-        </div>
-
-        <div class="form-field">
           <label for="cat-parent">Parent Category</label>
           <select id="cat-parent" bind:value={formParentId}>
             <option value="">None (root category)</option>
@@ -335,16 +325,6 @@
               {/if}
             {/each}
           </select>
-        </div>
-
-        <div class="form-field">
-          <label for="cat-sort">Sort Order</label>
-          <input
-            id="cat-sort"
-            type="number"
-            bind:value={formSortOrder}
-            min="0"
-          />
         </div>
 
         <div class="form-field">
@@ -409,6 +389,12 @@
 {/if}
 
 <style>
+  .drag-col { width: 2rem; padding-right: 0; }
+  .drag-handle { cursor: grab; color: #9ca3af; font-size: 1.1rem; user-select: none; }
+  tr[draggable='true']:active .drag-handle { cursor: grabbing; }
+  tr.dragging { opacity: 0.4; }
+  tr.drop-target td { box-shadow: inset 0 2px 0 var(--color-accent, #2563eb); }
+
   .child-indent {
     padding-left: 1.25rem;
   }
