@@ -459,6 +459,7 @@
         <VariantsEditor
           variants={variants}
           productImages={images}
+          productStock={stockQty}
           {showErrors}
           onChange={(updated) => { variants = updated; unsaved = true; }}
         />

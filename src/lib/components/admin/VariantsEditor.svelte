@@ -1,7 +1,7 @@
 <script lang="ts">
   import { mediaUrl } from '$lib/media';
   import { isValidSizeChartUrl } from './productFormValidation';
-  import { addOption as addOptionUtil, updateOptionStock as updateOptionStockUtil, updateOptionColorHex as updateOptionColorHexUtil } from './variantsEditorUtils';
+  import { addVariant as addVariantUtil, addOptionCarryingStock, updateOptionStock as updateOptionStockUtil, updateOptionColorHex as updateOptionColorHexUtil } from './variantsEditorUtils';
   type VariantOption = { label: string; price_modifier: number; stockQty?: number; colorHex?: string; imageUrl?: string | null };
   type VariantRow = { id?: string; name: string; options: VariantOption[]; sizeChartUrl?: string };
 
@@ -14,7 +14,8 @@
     variants = [],
     onChange,
     showErrors = false,
-    productImages = []
+    productImages = [],
+    productStock = 0
   }: {
     variants: VariantRow[];
     onChange: (variants: VariantRow[]) => void;
@@ -22,6 +23,8 @@
     showErrors?: boolean;
     // The product's gallery images, offered as choices for an option's image
     productImages?: { url: string }[];
+    // The product's own stock, given to the first option added so inventory isn't reset to 0
+    productStock?: number;
   } = $props();
 
   let rows = $state<VariantRow[]>(
@@ -33,7 +36,7 @@
   );
 
   function addVariant() {
-    rows = [...rows, { name: '', options: [{ label: '', price_modifier: 0, stockQty: 0 }], sizeChartUrl: '' }];
+    rows = addVariantUtil(rows, productStock);
     onChange(rows);
   }
 
@@ -48,7 +51,7 @@
   }
 
   function addOption(vi: number) {
-    rows = addOptionUtil(rows, vi);
+    rows = addOptionCarryingStock(rows, vi, productStock);
     onChange(rows);
   }
 

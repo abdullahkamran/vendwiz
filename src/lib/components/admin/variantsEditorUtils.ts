@@ -31,6 +31,35 @@ export function addOption(rows: VariantRow[], vi: number): VariantRow[] {
 	);
 }
 
+/** True when no variant group has any option yet (the product's own stock is still in use). */
+function hasNoOptions(rows: VariantRow[]): boolean {
+	return rows.every((r) => r.options.length === 0);
+}
+
+/**
+ * Append a new variant group with one blank option.
+ *
+ * Once a product has variants its stock is the combined stock of the options, so when this
+ * creates the product's first option, that option takes over the product's existing stock
+ * (`productStock`). Otherwise the inventory would drop to 0 as soon as a variant is added.
+ */
+export function addVariant(rows: VariantRow[], productStock = 0): VariantRow[] {
+	const stockQty = hasNoOptions(rows) ? Math.max(0, Math.floor(productStock) || 0) : 0;
+	return [...rows, { name: '', options: [{ label: '', price_modifier: 0, stockQty }], sizeChartUrl: '' }];
+}
+
+/**
+ * Like `addOption`, but when this creates the product's first option (every group was empty),
+ * the option takes over the product's existing stock.
+ */
+export function addOptionCarryingStock(rows: VariantRow[], vi: number, productStock = 0): VariantRow[] {
+	const first = hasNoOptions(rows);
+	const next = addOption(rows, vi);
+	if (!first) return next;
+	const stockQty = Math.max(0, Math.floor(productStock) || 0);
+	return next.map((r, i) => (i === vi ? { ...r, options: r.options.map((o) => ({ ...o, stockQty })) } : r));
+}
+
 /**
  * Update the stockQty of option `oi` inside variant `vi`.
  * The value is parsed as an integer and clamped to ≥ 0;

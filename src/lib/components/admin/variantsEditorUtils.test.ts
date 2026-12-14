@@ -15,7 +15,7 @@
  *     variant sent label='' which Zod min(1) rejected with HTTP 400.
  */
 import { describe, it, expect } from 'vitest';
-import { addOption, updateOptionStock, updateOptionColorHex, type VariantRow } from './variantsEditorUtils';
+import { addOption, addVariant, addOptionCarryingStock, updateOptionStock, updateOptionColorHex, type VariantRow } from './variantsEditorUtils';
 
 // ─── addOption ────────────────────────────────────────────────────────────────
 
@@ -163,5 +163,37 @@ describe('updateOptionColorHex', () => {
 		// Option at index 1 ('Red') must be unchanged
 		expect(result[0].options[1].label).toBe('Red');
 		expect(result[0].options[1].colorHex).toBe('#ff0000');
+	});
+});
+
+describe('addVariant (carries the product stock to the first option)', () => {
+	it('gives the first option the product stock when there are no variants yet', () => {
+		const out = addVariant([], 50);
+		expect(out).toHaveLength(1);
+		expect(out[0].options[0].stockQty).toBe(50);
+	});
+
+	it('starts at 0 when the product already has variant options', () => {
+		const rows: VariantRow[] = [{ name: 'Size', options: [{ label: 'S', price_modifier: 0, stockQty: 5 }] }];
+		const out = addVariant(rows, 50);
+		expect(out[1].options[0].stockQty).toBe(0);
+	});
+
+	it('treats a missing or invalid product stock as 0', () => {
+		expect(addVariant([], NaN)[0].options[0].stockQty).toBe(0);
+		expect(addVariant([])[0].options[0].stockQty).toBe(0);
+	});
+});
+
+describe('addOptionCarryingStock', () => {
+	it('gives the product stock to the first option added to an empty group', () => {
+		const rows: VariantRow[] = [{ name: 'Size', options: [] }];
+		expect(addOptionCarryingStock(rows, 0, 12)[0].options[0].stockQty).toBe(12);
+	});
+
+	it('adds later options with 0 stock', () => {
+		const rows: VariantRow[] = [{ name: 'Size', options: [{ label: 'S', price_modifier: 0, stockQty: 12 }] }];
+		const out = addOptionCarryingStock(rows, 0, 12);
+		expect(out[0].options.map((o) => o.stockQty)).toEqual([12, 0]);
 	});
 });
