@@ -7,7 +7,8 @@
  */
 
 export const navItems = [
-	{ href: '/admin', label: 'Dashboard', icon: '⊞' },
+	// Store Settings comes first: /admin opens it by default
+	{ href: '/admin/settings', label: 'Store Settings', icon: '⚙️' },
 	{ href: '/admin/categories', label: 'Categories', icon: '🗂️' },
 	{ href: '/admin/products', label: 'Products', icon: '📦' },
 	{ href: '/admin/reels', label: 'Reels', icon: '🎬' },
@@ -15,7 +16,6 @@ export const navItems = [
 	{ href: '/admin/discounts', label: 'Discounts', icon: '🏷️' },
 	{ href: '/admin/reviews', label: 'Reviews', icon: '⭐' },
 	{ href: '/admin/analytics', label: 'Analytics', icon: '📊' },
-	{ href: '/admin/settings', label: 'Settings', icon: '⚙️' },
 	{ href: '/admin/app', label: 'Android App', icon: '📱' },
 	{ href: '/admin/account', label: 'Account', icon: '👤' }
 ] as const;

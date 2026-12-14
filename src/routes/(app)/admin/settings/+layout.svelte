@@ -215,10 +215,10 @@
 				<span class="flex-1"></span>
 				{#if next}
 					<a href={next.href} onclick={(e) => handleNavClick(e, next.href)} class="btn btn-secondary">
-						{data.setupDone[current.key] ? 'Next' : current.optional ? 'Skip to' : 'Next'}: {next.label} &rarr;
+						{!data.setupDone[current.key] && current.optional ? 'Skip to ' : ''}{next.label} &rarr;
 					</a>
 				{:else}
-					<a href="/admin" class="btn btn-secondary">Finish &rarr;</a>
+					<a href="/admin/products" class="btn btn-secondary">Finish &rarr;</a>
 				{/if}
 			</div>
 		</div>
