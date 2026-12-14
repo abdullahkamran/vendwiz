@@ -146,13 +146,15 @@
   }
 
   // ── Product video: our own controls on the YouTube player (muted autoplay, like Reels) ──
-  let videoMuted = $state(true);
+  // Both players try to play with sound. Browsers refuse sound before the shopper has tapped the
+  // page; the player then reports it (onSoundBlocked) and shows as muted with the button to unmute.
+  let videoMuted = $state(false);
   let videoPaused = $state(false);
   let videoProgress = $state(0);
   let videoPlayer = $state<VideoPlayer | undefined>();
   // The same reel as a gallery slide: its own sound / pause state. The video below pauses while
   // the gallery one is on screen, so the two never play at once.
-  let galleryMuted = $state(true);
+  let galleryMuted = $state(false);
   let galleryPaused = $state(false);
   // Coming back to the video slide plays it again
   $effect(() => {
@@ -612,6 +614,7 @@
         paused={videoPaused || showingVideo}
         onTogglePause={() => (videoPaused = !videoPaused)}
         onProgress={onVideoProgress}
+        onSoundBlocked={() => (videoMuted = true)}
       />
 
       <div class="video-actions">
