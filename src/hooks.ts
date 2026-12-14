@@ -1,4 +1,5 @@
 import type { Reroute } from '@sveltejs/kit';
+import { isPlatformHost } from '$lib/customDomain';
 
 // Sub-paths under /store/<slug>/ that must never be rerouted.
 // Rerouting /store/<victim>/admin/... would route the request to the real
@@ -8,11 +9,13 @@ import type { Reroute } from '@sveltejs/kit';
 // resolve locals.store from the slug in the original URL.
 const STOREFRONT_BLOCKED_PREFIXES = ['/admin', '/api/admin'];
 
-/** True when the host is a store subdomain (mystore.vendwiz.com, mystore.localhost).
+/** True when the host is a store subdomain (mystore.vendwiz.com, mystore.localhost) or a
+ *  merchant's custom domain (any host the platform doesn't own, e.g. mystore.com).
  *  Mirrors the check in subdomainHook (hooks.server.ts). */
 export function isStoreHost(hostname: string): boolean {
 	const rootDomain = import.meta.env.VITE_ROOT_DOMAIN ?? 'vendwiz.com';
 	const host = hostname.toLowerCase();
+	if (!isPlatformHost(host)) return true;
 	if (!host.endsWith(`.${rootDomain}`) && !host.endsWith('.localhost')) return false;
 	const sub = host.split('.')[0];
 	return !!sub && sub !== 'www' && sub !== 'app';
@@ -20,7 +23,7 @@ export function isStoreHost(hostname: string): boolean {
 
 export const reroute: Reroute = ({ url }) => {
 	// The platform's own home page (vendwiz.com/, an IP, localhost) is the marketing
-	// landing page. Store subdomains keep "/" for their storefront home.
+	// landing page. Store subdomains and custom domains keep "/" for their storefront home.
 	if (url.pathname === '/' && !isStoreHost(url.hostname)) return '/welcome';
 
 	const match = url.pathname.match(/^\/store\/([^/]+)(\/.*)?$/);

@@ -88,6 +88,10 @@ export const stores = pgTable('stores', {
 		.notNull()
 		.references(() => users.id, { onDelete: 'cascade' }),
 	subdomain: text('subdomain').notNull().unique(), // e.g. "mystore" → mystore.vendwiz.com
+	// Merchant's own domain, e.g. "mystore.com" (lowercase, no protocol). Serves the storefront only
+	// once verified (its DNS pointed at the server); "www." and the bare form both work. See $lib/customDomain.
+	customDomain: text('custom_domain').unique(),
+	customDomainVerifiedAt: timestamp('custom_domain_verified_at'),
 	name: text('name').notNull(),
 	description: text('description'),
 	logoUrl: text('logo_url'),

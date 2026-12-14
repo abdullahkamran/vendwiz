@@ -6,7 +6,8 @@ import type { Handle, ServerInit } from '@sveltejs/kit';
 import { sequence } from '@sveltejs/kit/hooks';
 import { setMediaBase } from '$lib/media';
 import { mediaBaseUrl } from '$lib/server/storage/upload';
-import { getStoreBySubdomain } from '$lib/server/stores';
+import { getStoreByDomain, getStoreBySubdomain } from '$lib/server/stores';
+import { isPlatformHost } from '$lib/customDomain';
 
 // Stored upload paths resolve against this everywhere on the server (emails, SEO, manifest, …)
 export const init: ServerInit = () => {
@@ -37,7 +38,7 @@ export function extractPathSlug(pathname: string): string | null {
 	return m ? m[1] : null;
 }
 
-// ── Multi-tenant subdomain hook ────────────────────────────────────────────────
+// ── Multi-tenant hook: store subdomains, custom domains, /store/<slug> ───────────
 export const subdomainHook: Handle = async ({ event, resolve }) => {
 	const host = event.request.headers.get('host') ?? '';
 	const rootDomain = import.meta.env.VITE_ROOT_DOMAIN ?? 'vendwiz.com';
@@ -60,6 +61,14 @@ export const subdomainHook: Handle = async ({ event, resolve }) => {
 			// Convenience aliases used by storefront routes
 			event.locals.store = storeRow ?? null;
 			event.locals.isStorefront = !!storeRow;
+		}
+	} else if (!isPlatformHost(hostWithoutPort)) {
+		// A merchant's own domain (mystore.com) pointed at this server; served only once verified
+		const storeRow = await getStoreByDomain(hostWithoutPort);
+		if (storeRow) {
+			event.locals.subdomain = storeRow.subdomain;
+			event.locals.store = storeRow;
+			event.locals.isStorefront = true;
 		}
 	}
 

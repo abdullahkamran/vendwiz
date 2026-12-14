@@ -87,6 +87,17 @@
 			description:
 				'Set the delivery fee added to each order, an optional order amount for free delivery, and any tax. Customers see these in the cart and at checkout.',
 			tips: ['Use the order total preview at the bottom to check what customers will pay.']
+		},
+		{
+			key: 'domain',
+			icon: 'globe',
+			href: '/admin/settings/domain',
+			label: 'Domain',
+			optional: true,
+			title: 'Your own web address',
+			description:
+				'Connect a domain you own, like www.yourshop.com, so customers can visit your store at your own address. Your free store address keeps working too.',
+			tips: []
 		}
 	];
 

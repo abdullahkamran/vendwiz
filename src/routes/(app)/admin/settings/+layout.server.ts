@@ -34,7 +34,8 @@ export const load: LayoutServerLoad = async ({ parent }) => {
 			Number(store.shippingFee) > 0 ||
 			Number(store.taxRate) > 0 ||
 			store.freeShippingThreshold != null ||
-			store.perItemShippingMinItems != null
+			store.perItemShippingMinItems != null,
+		domain: !!store.customDomainVerifiedAt
 	};
 
 	return { setupDone };
