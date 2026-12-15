@@ -1402,19 +1402,29 @@
     display: block;
     visibility: hidden;
     opacity: 0;
-    transform: translateY(8px);
+    transform: translateY(6px) scale(0.98);
+    transform-origin: top left;
     pointer-events: none;
-    transition: opacity 0.18s ease, transform 0.18s ease, visibility 0.18s;
+    transition: opacity 0.16s ease, transform 0.18s cubic-bezier(0.2, 0.8, 0.2, 1), visibility 0.18s;
     position: absolute;
-    top: 100%;
+    top: calc(100% + 6px);
     left: 0;
     z-index: 60;
-    min-width: 180px;
-    padding: 6px 0;
+    min-width: 200px;
+    padding: 6px;
     background: var(--sf-surface, #fff);
-    border: 1px solid var(--sf-border, #dee2e6);
-    border-radius: var(--sf-radius, 6px);
-    box-shadow: 0 8px 24px rgba(0, 0, 0, 0.15);
+    border: 1px solid color-mix(in srgb, var(--sf-border, #dee2e6) 80%, transparent);
+    border-radius: 12px;
+    box-shadow:
+      0 1px 2px rgba(0, 0, 0, 0.06),
+      0 10px 30px -6px rgba(0, 0, 0, 0.18);
+  }
+  /* Invisible bridge over the gap above the panel, so moving the pointer down keeps it open */
+  .sf-dh-dropdown::before {
+    content: '';
+    position: absolute;
+    inset: -8px 0 auto 0;
+    height: 8px;
   }
   .sf-dh-navitem:hover > .sf-dh-dropdown,
   .sf-dh-navitem:focus-within > .sf-dh-dropdown {
@@ -1425,14 +1435,24 @@
   }
   .sf-dh-dropdown-link {
     display: block;
-    padding: 8px 16px;
+    padding: 9px 12px;
+    border-radius: 8px;
     font-size: 0.8125rem;
+    font-weight: 500;
+    line-height: 1.3;
     color: var(--sf-text, #212529);
     text-decoration: none;
     white-space: nowrap;
+    transition: background-color 0.12s ease, color 0.12s ease;
   }
+  .sf-dh-dropdown-link + .sf-dh-dropdown-link,
+  .sf-dh-subitem + .sf-dh-subitem { margin-top: 2px; }
   .sf-dh-dropdown-link:hover,
-  .sf-dh-dropdown-link:focus-visible { background: var(--sf-bg, #f8f9fa); }
+  .sf-dh-dropdown-link:focus-visible,
+  .sf-dh-subitem:hover > .sf-dh-dropdown-link {
+    background: color-mix(in srgb, var(--sf-text, #212529) 6%, transparent);
+    outline: none;
+  }
 
   /* ── Menu hover (desktop nav, dropdowns, mobile drawer): red text in light mode, white in dark
      mode. In dark mode items rest slightly dimmed so the white highlight stands out; the current
@@ -1458,6 +1478,7 @@
   .sf-dh-dropdown-link--active {
     color: var(--sf-primary, #0d6efd);
     font-weight: 600;
+    background: color-mix(in srgb, var(--sf-primary, #0d6efd) 9%, transparent);
   }
   /* "Categories" menu item is a button (it has no page of its own) */
   .sf-dh-navbtn {
@@ -1477,12 +1498,24 @@
     justify-content: space-between;
     gap: 16px;
   }
-  .sf-dh-flyout-caret { width: 1em; height: 1em; flex-shrink: 0; opacity: 0.7; }
-  .sf-dh-flyout {
-    top: -7px; /* line the first child up with its parent row */
-    left: 100%;
-    transform: translateX(-8px);
+  .sf-dh-flyout-caret {
+    width: 1em;
+    height: 1em;
+    flex-shrink: 0;
+    opacity: 0.45;
+    transition: transform 0.15s ease, opacity 0.15s ease;
   }
+  .sf-dh-subitem:is(:hover, :focus-within) > .sf-dh-dropdown-link .sf-dh-flyout-caret {
+    opacity: 0.9;
+    transform: translateX(2px);
+  }
+  .sf-dh-flyout {
+    top: -7px; /* line the first child up with its parent row (panel padding + border) */
+    left: calc(100% + 6px);
+    transform: translateX(-6px);
+    transform-origin: top left;
+  }
+  .sf-dh-flyout::before { inset: 0 auto 0 -12px; width: 12px; height: auto; } /* bridge the side gap */
   .sf-dh-subitem:hover > .sf-dh-flyout,
   .sf-dh-subitem:focus-within > .sf-dh-flyout {
     visibility: visible;
