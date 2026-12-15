@@ -1,5 +1,6 @@
 <script lang="ts">
   import type { Category } from '$lib/server/db/schema';
+  import { categoryOptions } from '$lib/categoryOptions';
   import ImageUploader from './ImageUploader.svelte';
   import VariantsEditor from './VariantsEditor.svelte';
   import { validateProductForm, TAB_ORDER, type ProductTab } from './productFormValidation';
@@ -373,8 +374,8 @@
               aria-invalid={showErrors && !!fe.categoryId}
             >
               <option value="" disabled>Choose a category</option>
-              {#each categories as cat}
-                <option value={cat.id}>{cat.name}</option>
+              {#each categoryOptions(categories) as opt}
+                <option value={opt.id}>{opt.label}</option>
               {/each}
             </select>
             {#if showErrors && fe.categoryId}<span class="field-error-msg">{fe.categoryId}</span>{/if}

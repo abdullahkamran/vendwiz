@@ -2,6 +2,7 @@
   import { mediaUrl } from '$lib/media';
   import type { PageData } from './$types';
   import type { Category } from '$lib/server/db/schema';
+  import { categoryOptions, categoryLabel } from '$lib/categoryOptions';
 
   let { data }: { data: PageData } = $props();
 
@@ -113,7 +114,7 @@
 
   function getCategoryName(id: string | null) {
     if (!id) return '—';
-    return categories.find((c) => c.id === id)?.name ?? '—';
+    return categoryLabel(categories, id) || '—';
   }
 
   function stockBadgeClass(qty: number, threshold: number): string {
@@ -167,8 +168,8 @@
       <label for="product-category">Category</label>
       <select id="product-category" bind:value={filterCategory} onchange={handleFilter}>
         <option value="">All categories</option>
-        {#each categories as cat}
-          <option value={cat.id}>{cat.name}</option>
+        {#each categoryOptions(categories) as opt}
+          <option value={opt.id}>{opt.label}</option>
         {/each}
       </select>
     </div>
