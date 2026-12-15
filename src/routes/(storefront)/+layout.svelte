@@ -215,6 +215,10 @@
   let showInstall = $state(false);
   let installDismissed = $state(false);
   let deferredPrompt = $state<any>(null);
+  // Once the store's own app is on Google Play, Android visitors are sent there instead of
+  // being offered the web app. Other devices (iPhone, desktop) keep the web-app prompt.
+  let playUrl = $derived(store.androidAppEnabled && store.androidPlayUrl ? store.androidPlayUrl : null);
+  let showPlayBanner = $state(false);
   onMount(() => {
     // Desktop detection
     isDesktop = window.innerWidth >= 1024;
@@ -245,11 +249,19 @@
 
     // Capture the browser install prompt for the Install button (Chrome/Android)
     // The event is captured by an inline script in app.html (it can fire before hydration).
+    // The Play Store app (a TWA) opens with an android-app:// referrer; don't advertise it inside itself.
+    const isAndroid = /Android/i.test(navigator.userAgent);
+    const inPlayApp = document.referrer.startsWith('android-app://');
+    let playDismissed = false;
+    try { playDismissed = sessionStorage.getItem('vw-play-dismissed') === '1'; } catch (_) {}
+    const usePlay = !!playUrl && isAndroid && !isApp && !inPlayApp;
+    if (usePlay && !playDismissed) showPlayBanner = true;
+
     function pickUpPrompt() {
       const e = (window as any).__installPrompt;
       if (!e) return;
       deferredPrompt = e;
-      if (!installDismissed) showInstall = true;
+      if (!installDismissed && !usePlay) showInstall = true;
     }
     pickUpPrompt();
     window.addEventListener('vendwiz:installprompt', pickUpPrompt);
@@ -263,6 +275,10 @@
   function dismissInstall() {
     installDismissed = true;
     showInstall = false;
+  }
+  function dismissPlay() {
+    showPlayBanner = false;
+    try { sessionStorage.setItem('vw-play-dismissed', '1'); } catch (_) {}
   }
   async function installApp() {
     if (!deferredPrompt) return;
@@ -445,8 +461,14 @@
   </div>
 {/if}
 
-<!-- PWA install banner (AC-11) -->
-{#if showInstall}
+<!-- PWA install banner (AC-11); on Android it links to the store's Play Store app once one is set -->
+{#if showPlayBanner && playUrl}
+  <div class="sf-install-banner" class:sf-install-banner--immersive={immersive} role="banner">
+    <span>📲 Get our app on Google Play for a faster experience</span>
+    <a class="sf-install-btn" href={playUrl} target="_blank" rel="noopener" onclick={dismissPlay}>Get app</a>
+    <button class="sf-install-dismiss" onclick={dismissPlay} aria-label="Dismiss app banner">✕</button>
+  </div>
+{:else if showInstall}
   <div class="sf-install-banner" class:sf-install-banner--immersive={immersive} role="banner">
     <span>📲 Add to Home Screen for a faster experience</span>
     {#if deferredPrompt}
@@ -872,6 +894,8 @@
     font-weight: 600;
     padding: 4px 12px;
     line-height: 1.4;
+    text-decoration: none;
+    white-space: nowrap;
   }
 
   /* ── Drawer overlay ── */

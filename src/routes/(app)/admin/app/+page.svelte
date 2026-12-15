@@ -15,6 +15,8 @@
 	let packageName = $state(data.store.androidPackageName ?? data.suggestedPackage);
 	let fingerprints = $state(data.store.androidCertFingerprints.join('\n'));
 	let playUrl = $state(data.store.androidPlayUrl ?? '');
+	// Which of the Play link forms (top card / step 9) was saved, so only it shows the result
+	let playFormId = $state<string | null>(null);
 	let busy = $state<string | null>(null);
 	let confirmDisable = $state(false);
 	let copied = $state<string | null>(null);
@@ -116,6 +118,43 @@
 	</form>
 {/snippet}
 
+{#snippet playUrlForm(id: string)}
+	<form method="POST" action="?/savePlayUrl" use:enhance={submitting(`play-${id}`)} onsubmit={() => (playFormId = id)}>
+		<label for={id} class="block text-sm font-medium mb-1">Google Play link</label>
+		<div class="flex gap-2">
+			<input
+				{id}
+				name="playUrl"
+				type="url"
+				bind:value={playUrl}
+				class="flex-1 text-sm"
+				placeholder="https://play.google.com/store/apps/details?id={pkg}"
+			/>
+			<button type="submit" class="btn btn-primary btn-sm" disabled={busy === `play-${id}`}>{busy === `play-${id}` ? 'Saving…' : 'Save'}</button>
+		</div>
+		<p class="text-xs text-[--color-text-muted] mt-1">Leave it empty and save to go back to offering the web app.</p>
+		{#if playFormId === id}{@render message('savePlayUrl')}{/if}
+	</form>
+{/snippet}
+
+{#snippet playUrlCard(id: string)}
+	<section class="adm-card">
+		<div class="adm-card-head">
+			<h2 class="adm-card-title">Already on Google Play?</h2>
+			{#if store.androidPlayUrl}<span class="adm-badge adm-badge--green">Linked</span>{/if}
+		</div>
+		<div class="adm-card-body">
+			<p class="text-sm mt-0 mb-3">
+				If your app is live on the Play Store, enter its link here. Customers visiting your store on an Android phone will
+				then see a <strong>“Get our app on Google Play”</strong> banner that opens your Play Store listing, instead of the
+				“Add to Home Screen” prompt for the web app. We also add a “Get our Android app” link to your store’s footer.
+				iPhone and computer visitors keep seeing the web-app prompt.
+			</p>
+			{@render playUrlForm(id)}
+		</div>
+	</section>
+{/snippet}
+
 <div class="adm-page adm-page--narrow">
 	<div class="adm-head">
 		<div>
@@ -192,6 +231,8 @@
 				{busy === 'enable' ? 'Starting…' : 'Set up my Android app'}
 			</button>
 		</form>
+
+		{@render playUrlCard('playUrl-intro')}
 	{:else}
 		<!-- ── Guide ──────────────────────────────────────────────────────────── -->
 		{#if !data.hasOwnOrigin}
@@ -214,6 +255,8 @@
 				<div class="h-full rounded-full bg-green-500 transition-all" style="width: {(doneCount / ANDROID_STEPS.length) * 100}%"></div>
 			</div>
 		</div>
+
+		{@render playUrlCard('playUrl-top')}
 
 		<ol class="space-y-3 m-0 p-0 list-none">
 			{#each steps as step, i (step.id)}
@@ -394,23 +437,12 @@
 										<li>After the 14-day test, open the Play Console <strong>Dashboard</strong> and click <strong>Apply for production</strong>. Answer the short questions about your test.</li>
 										<li>Once approved, create a <strong>Production</strong> release with the same <code>.aab</code> and roll it out.</li>
 										<li>Google reviews it — usually a few days. You’ll get an email when it’s live.</li>
-										<li>Paste your Play Store link below and we’ll add a “Get our Android app” link to your store’s footer.</li>
+										<li>
+											Paste your Play Store link below. Android visitors to your store will then see a banner linking to your app on
+											Google Play instead of the web-app install prompt, and we’ll add a “Get our Android app” link to your footer.
+										</li>
 									</ol>
-									<form method="POST" action="?/savePlayUrl" use:enhance={submitting('play')}>
-										<label for="playUrl" class="block text-sm font-medium mb-1">Google Play link</label>
-										<div class="flex gap-2">
-											<input
-												id="playUrl"
-												name="playUrl"
-												type="url"
-												bind:value={playUrl}
-												class="flex-1 text-sm"
-												placeholder="https://play.google.com/store/apps/details?id={pkg}"
-											/>
-											<button type="submit" class="btn btn-primary btn-sm" disabled={busy === 'play'}>{busy === 'play' ? 'Saving…' : 'Save'}</button>
-										</div>
-										{@render message('savePlayUrl')}
-									</form>
+									{@render playUrlForm('playUrl-step')}
 								{/if}
 
 								<form method="POST" action="?/toggleStep" use:enhance={submitting(`step-${step.id}`)} class="pt-2 flex justify-end">

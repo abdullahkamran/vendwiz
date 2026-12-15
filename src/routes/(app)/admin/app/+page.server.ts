@@ -112,11 +112,13 @@ export const actions: Actions = {
 	savePlayUrl: async ({ request, locals }) => {
 		const store = requireStore(locals);
 		const raw = String((await request.formData()).get('playUrl') ?? '').trim();
+		let appId: string | null = null;
 		if (raw) {
 			let ok = false;
 			try {
 				const u = new URL(raw);
 				ok = u.protocol === 'https:' && u.hostname === 'play.google.com' && u.pathname.startsWith('/store/apps/');
+				appId = u.searchParams.get('id');
 			} catch {
 				ok = false;
 			}
@@ -127,7 +129,19 @@ export const actions: Actions = {
 				});
 			}
 		}
-		await update(store.id, { androidPlayUrl: raw || null });
+		if (!raw) {
+			await update(store.id, { androidPlayUrl: null });
+		} else {
+			// Saving a link turns the Android app on, so owners who published without the guide
+			// get the Play Store banner and footer link straight away.
+			await update(store.id, {
+				androidPlayUrl: raw,
+				androidAppEnabled: true,
+				androidPackageName:
+					store.androidPackageName ??
+					(appId && isValidPackageName(appId) ? appId : suggestPackageName(store.subdomain))
+			});
+		}
 		return { action: 'savePlayUrl', success: true };
 	},
 
