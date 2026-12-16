@@ -5,6 +5,11 @@
 	let { data, form }: { data: PageData; form: ActionData } = $props();
 
 	let domainInput = $state(data.domain ?? '');
+	let verificationInput = $state(data.googleSiteVerification ?? '');
+	$effect(() => {
+		verificationInput = data.googleSiteVerification ?? '';
+	});
+	const searchConsoleResult = $derived(form && 'action' in form && form.action === 'searchConsole' ? form : null);
 	let busy = $state<string | null>(null);
 	let copied = $state<string | null>(null);
 
@@ -52,8 +57,8 @@
 	<section class={card}>
 		<h2 class="text-lg font-semibold mb-1">Your Own Domain</h2>
 		<p class="text-sm text-[--color-text-muted] mb-4">
-			Show your store at a domain you own, like <strong>mystore.com</strong>. Your current store address keeps working
-			too.
+			Show your store at a domain you own, like <strong>mystore.com</strong>. Once it is connected, visitors to your
+			current store address are sent to your domain, so search engines list your store there.
 		</p>
 
 		{#if data.domain}
@@ -113,7 +118,7 @@
 			<p class="text-xs text-[--color-text-muted] mt-1">Without https:// or www, e.g. mystore.com</p>
 		</form>
 
-		{#if form && 'error' in form && form.error}
+		{#if form && 'error' in form && form.error && !searchConsoleResult}
 			<p class="text-sm text-red-600 mt-3">{form.error}</p>
 		{/if}
 		{#if form && 'removed' in form && form.removed}
@@ -260,3 +265,43 @@
 		</details>
 	</section>
 {/if}
+
+<section class={card}>
+	<h2 class="text-lg font-semibold mb-1">Google Search Console</h2>
+	<p class="text-sm text-[--color-text-muted] mb-4">
+		Search Console shows how your store appears in Google and lets you send Google your sitemap. To connect it:
+	</p>
+	<ol class="list-decimal pl-5 space-y-1 text-sm mb-4">
+		<li>
+			Open <a href="https://search.google.com/search-console" target="_blank" rel="noopener" class="text-[--color-accent] underline"
+				>Search Console</a
+			>, add a property and choose <strong>URL prefix</strong>. Enter your store's address{#if verified}
+				(<strong>https://{data.domain}</strong>){/if}.
+		</li>
+		<li>Under "Other verification methods", pick <strong>HTML tag</strong> and copy the tag.</li>
+		<li>Paste it below, save, then press <strong>Verify</strong> in Search Console.</li>
+		<li>
+			In Search Console, open <strong>Sitemaps</strong> and submit <strong>sitemap.xml</strong>.
+		</li>
+	</ol>
+	<form method="POST" action="?/searchConsole" use:enhance={submitting('searchConsole')} class="flex flex-col sm:flex-row gap-2">
+		<input
+			name="googleSiteVerification"
+			bind:value={verificationInput}
+			class={input}
+			placeholder={'<meta name="google-site-verification" content="…" />'}
+			autocomplete="off"
+			spellcheck="false"
+		/>
+		<button class="btn btn-primary shrink-0" disabled={busy !== null}>
+			{busy === 'searchConsole' ? 'Saving…' : 'Save'}
+		</button>
+	</form>
+	{#if searchConsoleResult && 'error' in searchConsoleResult && searchConsoleResult.error}
+		<p class="text-sm text-red-600 mt-2">{searchConsoleResult.error}</p>
+	{:else if searchConsoleResult && 'saved' in searchConsoleResult}
+		<p class="text-sm text-green-700 mt-2">
+			{data.googleSiteVerification ? 'Saved. Now press Verify in Search Console.' : 'Removed.'}
+		</p>
+	{/if}
+</section>

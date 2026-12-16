@@ -1,9 +1,20 @@
 # Custom domains
 
-A merchant can serve their storefront at a domain they own (`mystore.com`), in addition to its
-usual address (`<slug>.<root domain>` or `/store/<slug>`). Both keep working; there is no redirect
-between them. Links the app generates (order emails, the admin's store link, the Android app
-check) use the custom domain once it is verified.
+A merchant can serve their storefront at a domain they own (`mystore.com`). Once it is verified it
+becomes the store's only public address, so search engines index the store in one place:
+
+- the other spelling (`www.mystore.com` ⇄ `mystore.com`) and the `<slug>.<root domain>` subdomain
+  answer page GETs with a **301 to the domain exactly as saved** (`canonicalRedirect()` in
+  `src/lib/customDomain.ts`). API calls, `/_app`, `/.well-known`, the manifest/PWA files and
+  `/uploads` are not redirected, and `*.localhost` dev subdomains never are;
+- every canonical, `og:url`, JSON-LD link, `sitemap.xml` and `robots.txt` names the custom domain
+  (`canonicalUrl()` / `canonicalBase()` in `src/lib/seo.ts`);
+- `/store/<slug>` is a testing address: it keeps working, is never redirected, and every response
+  carries `X-Robots-Tag: noindex`.
+
+Links the app generates (order emails, the admin's store link, the Android app check) use the
+custom domain once it is verified. An Android app built against the subdomain before the domain
+was added will open the domain outside its own origin: rebuild it for the domain.
 
 ## How it works
 

@@ -273,7 +273,7 @@ describe('buildSeo — uses schema-aligned store fields', () => {
 
 	it('uses logoUrl as og:image fallback when no page image is provided', () => {
 		const tags = buildSeo({ url, store: storeRow });
-		expect(tags.ogImage).toBe('https://cdn.example.com/logo.png');
+		expect(tags.ogImage?.url).toBe('https://cdn.example.com/logo.png');
 	});
 
 	it('builds an absolute canonical URL from the request URL', () => {

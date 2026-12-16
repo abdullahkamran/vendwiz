@@ -2,6 +2,7 @@
 	import { enhance } from '$app/forms';
 	import type { PageData, ActionData } from './$types';
 	import { calcShipping, perItemRuleNote, type ShippingRules } from '$lib/utils/shipping';
+	import { COUNTRIES } from '$lib/countries';
 
 	let { data, form }: { data: PageData; form: ActionData } = $props();
 
@@ -20,7 +21,10 @@
 		data.store.perItemShippingFee ? parseFloat(data.store.perItemShippingFee) : ''
 	);
 	let showPerItemRule = $state(data.store.showPerItemShippingRule);
+	let country = $state(data.store.country ?? '');
+	let returnDays = $state<number | ''>(data.store.returnDays ?? '');
 	let saving = $state(false);
+	const sortedCountries = [...COUNTRIES].sort((a, b) => a.name.localeCompare(b.name));
 
 	// Re-sync inputs from the server-refreshed data after enhance calls update().
 	// Without this, the $state vars keep their pre-save values when data.store changes.
@@ -34,6 +38,8 @@
 		perItemMinItems = data.store.perItemShippingMinItems ?? '';
 		perItemFee = data.store.perItemShippingFee ? parseFloat(data.store.perItemShippingFee) : '';
 		showPerItemRule = data.store.showPerItemShippingRule;
+		country = data.store.country ?? '';
+		returnDays = data.store.returnDays ?? '';
 	});
 
 	const exampleSubtotal = 1500;
@@ -151,6 +157,54 @@
 						<span class="block text-xs text-[--color-text-muted]">The charge is added either way; this only controls whether the explanation is shown under Shipping.</span>
 					</span>
 				</label>
+			</div>
+		</div>
+	</section>
+
+	<!-- Delivery country and returns: shown to Google with each product -->
+	<section class="border border-[--color-border] rounded-xl p-6 mb-6 bg-[--color-surface]">
+		<h2 class="text-lg font-semibold mb-1">Delivery &amp; Returns</h2>
+		<p class="text-xs text-[--color-text-muted] mb-4">
+			Google can show your shipping cost and return window next to your products in search results. Fill in both to
+			turn this on.
+		</p>
+		<div class="space-y-4">
+			<div>
+				<label class="block text-sm font-semibold text-[--color-text] mb-1" for="country">
+					Country you deliver to
+				</label>
+				<select
+					id="country"
+					name="country"
+					bind:value={country}
+					class="w-full border border-[--color-border] rounded-lg px-3 py-2 text-sm bg-[--color-surface] focus:outline-none focus:ring-2 focus:ring-[var(--color-accent)]"
+				>
+					<option value="">Not set</option>
+					{#each sortedCountries as c (c.iso)}
+						<option value={c.iso}>{c.flag} {c.name}</option>
+					{/each}
+				</select>
+			</div>
+
+			<div>
+				<label class="block text-sm font-semibold text-[--color-text] mb-1" for="returnDays">
+					Return window (days, optional)
+				</label>
+				<input
+					id="returnDays"
+					name="returnDays"
+					type="number"
+					min="0"
+					max="365"
+					step="1"
+					bind:value={returnDays}
+					class="w-full border border-[--color-border] rounded-lg px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-[var(--color-accent)]"
+					placeholder="e.g. 7"
+				/>
+				<p class="text-xs text-[--color-text-muted] mt-1">
+					Days a customer has to return an item. Enter 0 if you don't accept returns. Leave blank if you'd rather not
+					say. Your Return Policy page should match it.
+				</p>
 			</div>
 		</div>
 	</section>

@@ -139,6 +139,12 @@ export const stores = pgTable('stores', {
 	// SEO
 	seoTitle: text('seo_title'),
 	seoDescription: text('seo_description'),
+	// Search Console HTML-tag token, output as <meta name="google-site-verification">
+	googleSiteVerification: text('google_site_verification'),
+	// Country the store ships to (ISO 3166-1 alpha-2) and its return window in days (0 = no returns,
+	// null = not stated). Used for Google's shipping and return structured data; see $lib/seo.
+	country: text('country'),
+	returnDays: integer('return_days'),
 	// Optional Android app (Trusted Web Activity) — see /admin/app
 	androidAppEnabled: boolean('android_app_enabled').notNull().default(false),
 	androidPackageName: text('android_package_name'), // e.g. "com.mystore.app"

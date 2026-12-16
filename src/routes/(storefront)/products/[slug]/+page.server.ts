@@ -35,8 +35,15 @@ export const load: PageServerLoad = async ({ locals, params }) => {
   const [variants, attributes, approvedReviews, optionGroups] = await Promise.all([
     db.select().from(productVariants).where(eq(productVariants.productId, product.id)),
     db.select().from(productAttributes).where(eq(productAttributes.productId, product.id)).orderBy(asc(productAttributes.sortOrder)),
+    // Only what the page shows: reviewer emails and IPs must not reach public page data
     db
-      .select()
+      .select({
+        id: reviews.id,
+        reviewerName: reviews.reviewerName,
+        rating: reviews.rating,
+        body: reviews.body,
+        createdAt: reviews.createdAt
+      })
       .from(reviews)
       .where(and(eq(reviews.productId, product.id), eq(reviews.status, 'approved')))
       .orderBy(desc(reviews.createdAt)),

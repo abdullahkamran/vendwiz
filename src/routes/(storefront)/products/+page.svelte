@@ -7,6 +7,8 @@
   import Seo from '$lib/components/storefront/Seo.svelte';
   import ProductMedia from '$lib/components/storefront/ProductMedia.svelte';
   import { buildCategoryTree } from '$lib/utils/category-tree';
+  import { page } from '$app/stores';
+  import { absUrl, breadcrumbJsonLd, canonicalBase } from '$lib/seo';
 
   let { data }: { data: import('./$types').PageData } = $props();
 
@@ -33,6 +35,27 @@
   let currentPage = $derived(data.page);
   let store = $derived(data.store);
   let basePath = $derived(data.basePath ?? '');
+
+  // Category pages (/categories/<slug>) render this page with their category pinned
+  let category = $derived(data.category);
+  let parentCategory = $derived(
+    category?.parentId ? (allCategories.find((c) => c.id === category!.parentId) ?? null) : null
+  );
+  let pageTitle = $derived(category ? `${category.name} | ${store.name}` : `Products | ${store.name}`);
+  let pageDescription = $derived(
+    category
+      ? category.description?.trim() || `Shop ${category.name} at ${store.name}.`
+      : `Browse all products at ${store.name}`
+  );
+  let breadcrumbLd = $derived.by(() => {
+    if (!category) return null;
+    const base = canonicalBase($page.url, store);
+    return breadcrumbJsonLd([
+      { name: 'Home', url: absUrl(base, '/') },
+      ...(parentCategory ? [{ name: parentCategory.name, url: absUrl(base, `/categories/${parentCategory.slug}`) }] : []),
+      { name: category.name, url: absUrl(base, `/categories/${category.slug}`) }
+    ]);
+  });
 
   // Local filter state (synced from server on each navigation)
   let q = $state(data.filters.q);
@@ -129,13 +152,17 @@
     filterOpen = false;
     const params = new URLSearchParams();
     if (q) params.set('q', q);
-    if (categoryIds.length > 0) params.set('category', categoryIds.join(','));
+    // Still just this page's category: stay on the category page (paging, sorting, other filters)
+    const onCategoryPage = !!category && categoryIds.length === 1 && categoryIds[0] === category.id;
+    if (categoryIds.length > 0 && !onCategoryPage) params.set('category', categoryIds.join(','));
     if (maxPrice) params.set('maxPrice', maxPrice);
     if (inStockOnly) params.set('inStock', '1');
     if (onSaleOnly) params.set('onSale', '1');
     if (sort && sort !== 'newest') params.set('sort', sort);
     if (newPage > 1) params.set('page', String(newPage));
-    goto(`${basePath}/products?${params.toString()}`, { keepFocus: true });
+    const path = onCategoryPage ? `${basePath}/categories/${category!.slug}` : `${basePath}/products`;
+    const query = params.toString();
+    goto(query ? `${path}?${query}` : path, { keepFocus: true });
   }
 
   function clearFilters() {
@@ -222,13 +249,17 @@
 </script>
 
 <svelte:head>
-  <title>Products | {store.name}</title>
+  <title>{pageTitle}</title>
 </svelte:head>
 
 <Seo
   {store}
-  title="Products | {store.name}"
-  description="Browse all products at {store.name}"
+  title={pageTitle}
+  description={pageDescription}
+  image={category ? (category.imageUrl ?? items.find((i) => i.imageUrl)?.imageUrl ?? null) : null}
+  imageAlt={category?.name}
+  card={category && (category.imageUrl || items.some((i) => i.imageUrl)) ? 'summary_large_image' : 'summary'}
+  jsonLd={breadcrumbLd}
 />
 
 <!-- Filter controls shared by the desktop sidebar (live: each change applies at once) and the
@@ -341,6 +372,17 @@
 
   <!-- Main content column -->
   <div class="products-content">
+    {#if category}
+      <header class="products-cat-head">
+        {#if parentCategory}
+          <a class="products-cat-parent" href="{basePath}/categories/{parentCategory.slug}">{parentCategory.name}</a>
+        {/if}
+        <h1 class="products-cat-title">{category.name}</h1>
+        {#if category.description?.trim()}
+          <p class="products-cat-desc">{category.description}</p>
+        {/if}
+      </header>
+    {/if}
     <!-- Toolbar: filters button (mobile) and sort. Searching is done from the header. -->
     <div class="products-topbar">
       <div class="products-tools">
@@ -764,6 +806,13 @@
     font-weight: 700;
     cursor: pointer;
   }
+
+  /* ── Category page heading ── */
+  .products-cat-head { margin: 16px 0 0; }
+  .products-cat-parent { display: inline-block; font-size: 0.8rem; color: var(--sf-muted); text-decoration: none; margin-bottom: 4px; }
+  .products-cat-parent:hover { text-decoration: underline; }
+  .products-cat-title { font-size: 1.75rem; font-weight: 800; color: var(--sf-text); margin: 0; line-height: 1.2; }
+  .products-cat-desc { margin: 8px 0 0; color: var(--sf-muted); line-height: 1.6; max-width: 70ch; }
 
   /* ── Toolbar: search / filters (mobile) / sort ── */
   .products-topbar {

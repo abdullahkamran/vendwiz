@@ -64,6 +64,15 @@
     return parts.join(';') || undefined;
   });
   let categories = $derived(data.categories ?? []);
+  // Footer policy links: only the pages the store has (the others would be 404s)
+  const POLICY_LABELS: Record<string, string> = {
+    return: 'Return Policy',
+    shipping: 'Shipping Info',
+    terms: 'Terms & Conditions',
+    faq: 'FAQ',
+    privacy: 'Privacy Policy'
+  };
+  let policyLinks = $derived((data.policies ?? ['privacy']).map((slug) => [slug, POLICY_LABELS[slug]] as const));
   let basePath = $derived(data.basePath ?? '');
 
   // Build parent→children tree for hierarchical nav rendering
@@ -167,6 +176,12 @@
   let localPathname = $derived(
     basePath && pathname.startsWith(basePath) ? pathname.slice(basePath.length) || '/' : pathname
   );
+  // The category being shown: a category page (/categories/<slug>) or /products?category=<id>
+  let activeCatId = $derived.by(() => {
+    const m = localPathname.match(/^\/categories\/([^/]+)/);
+    if (m) return categories.find((c) => c.slug === decodeURIComponent(m[1]))?.id ?? '';
+    return localPathname === '/products' ? catParam : '';
+  });
 
   // Installed app (PWA launched from the home screen) vs. regular browser tab.
   // In the app Reels is the landing page and comes first in every menu; on the web Home comes first.
@@ -315,6 +330,9 @@
 <svelte:head>
   {@html `<style>${themeRootCSS(store.theme)}${themeDarkCSS(store.theme)}${customThemeCSS(store.theme, store.customTheme)}</style>`}
   <meta name="theme-color" content={immersive ? '#000000' : themeColorFor(store)} />
+  {#if store.googleSiteVerification}
+    <meta name="google-site-verification" content={store.googleSiteVerification} />
+  {/if}
   <link rel="manifest" href="/manifest.json{basePath ? `?base=${encodeURIComponent(basePath)}` : ''}">
   <script>
     if ('serviceWorker' in navigator) {
@@ -394,23 +412,23 @@
   {#if groupCategories}
     <div class="sf-dh-navitem">
       <button type="button" class="sf-dh-navlink sf-dh-navbtn"
-        class:sf-dh-navlink--active={localPathname === '/products' && !!catParam}
+        class:sf-dh-navlink--active={!!activeCatId}
         aria-haspopup="true"
       >Categories<svg class="sf-dh-caret" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><polyline points="6 9 12 15 18 9"/></svg></button>
       <div class="sf-dh-dropdown">
         {#each categoryTree as cat}
           <div class="sf-dh-subitem">
-            <a href="{basePath}/products?category={cat.id}"
+            <a href="{basePath}/categories/{cat.slug}"
               class="sf-dh-dropdown-link"
-              class:sf-dh-dropdown-link--active={localPathname === '/products' && catParam === cat.id}
+              class:sf-dh-dropdown-link--active={activeCatId === cat.id}
               aria-haspopup={cat.children.length > 0 ? 'true' : undefined}
             >{cat.name}{#if cat.children.length > 0}<svg class="sf-dh-flyout-caret" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><polyline points="9 6 15 12 9 18"/></svg>{/if}</a>
             {#if cat.children.length > 0}
               <div class="sf-dh-dropdown sf-dh-flyout">
                 {#each cat.children as child}
-                  <a href="{basePath}/products?category={child.id}"
+                  <a href="{basePath}/categories/{child.slug}"
                     class="sf-dh-dropdown-link"
-                    class:sf-dh-dropdown-link--active={localPathname === '/products' && catParam === child.id}
+                    class:sf-dh-dropdown-link--active={activeCatId === child.id}
                   >{child.name}</a>
                 {/each}
               </div>
@@ -423,17 +441,17 @@
     {#each categoryTree as cat}
       <!-- Subcategories live in a dropdown under their parent; no subcategories, no dropdown -->
       <div class="sf-dh-navitem">
-        <a href="{basePath}/products?category={cat.id}"
+        <a href="{basePath}/categories/{cat.slug}"
           class="sf-dh-navlink"
-          class:sf-dh-navlink--active={localPathname === '/products' && (catParam === cat.id || cat.children.some((c) => c.id === catParam))}
+          class:sf-dh-navlink--active={(activeCatId === cat.id || cat.children.some((c) => c.id === activeCatId))}
           aria-haspopup={cat.children.length > 0 ? 'true' : undefined}
         >{cat.name}{#if cat.children.length > 0}<svg class="sf-dh-caret" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><polyline points="6 9 12 15 18 9"/></svg>{/if}</a>
         {#if cat.children.length > 0}
           <div class="sf-dh-dropdown">
             {#each cat.children as child}
-              <a href="{basePath}/products?category={child.id}"
+              <a href="{basePath}/categories/{child.slug}"
                 class="sf-dh-dropdown-link"
-                class:sf-dh-dropdown-link--active={localPathname === '/products' && catParam === child.id}
+                class:sf-dh-dropdown-link--active={activeCatId === child.id}
               >{child.name}</a>
             {/each}
           </div>
@@ -513,9 +531,9 @@
     <div class="sf-drawer-pane" in:fly={{ x: drawerTab === 'menu' ? -28 : 28, duration: menuAnimMs, easing: cubicOut }}>
     {#if drawerTab === 'categories' && categoryTree.length > 0}
       {#each categoryTree as cat}
-        {@const catActive = localPathname === '/products' && catParam === cat.id}
+        {@const catActive = activeCatId === cat.id}
         <div class="sf-drawer-cat-row">
-          <a href="{basePath}/products?category={cat.id}" onclick={closeDrawer}
+          <a href="{basePath}/categories/{cat.slug}" onclick={closeDrawer}
             class="sf-drawer-link sf-drawer-cat-link" class:sf-drawer-link--active={catActive}>
             {#if cat.imageUrl}<img src={mediaUrl(cat.imageUrl)} alt="" class="sf-drawer-cat-img" />{/if}
             <span>{cat.name}</span>
@@ -537,9 +555,9 @@
         {#if expanded[cat.id]}
           <div class="sf-drawer-sub" transition:slide={{ duration: menuAnimMs, easing: cubicOut }}>
             {#each cat.children as child}
-              <a href="{basePath}/products?category={child.id}" onclick={closeDrawer}
+              <a href="{basePath}/categories/{child.slug}" onclick={closeDrawer}
                 class="sf-drawer-link sf-drawer-sublink"
-                class:sf-drawer-link--active={localPathname === '/products' && catParam === child.id}>{child.name}</a>
+                class:sf-drawer-link--active={activeCatId === child.id}>{child.name}</a>
             {/each}
           </div>
         {/if}
@@ -754,11 +772,9 @@
     <nav class="sf-footer-col sf-footer-col--info" aria-label="Information">
       <p class="sf-footer-heading">Information</p>
       <a href="{basePath}/about" class="sf-footer-link">About Us</a>
-      <a href="{basePath}/policies/return" class="sf-footer-link">Return Policy</a>
-      <a href="{basePath}/policies/shipping" class="sf-footer-link">Shipping Info</a>
-      <a href="{basePath}/policies/terms" class="sf-footer-link">Terms &amp; Conditions</a>
-      <a href="{basePath}/policies/faq" class="sf-footer-link">FAQ</a>
-      <a href="{basePath}/policies/privacy" class="sf-footer-link">Privacy Policy</a>
+      {#each policyLinks as [slug, label] (slug)}
+        <a href="{basePath}/policies/{slug}" class="sf-footer-link">{label}</a>
+      {/each}
     </nav>
 
     <nav class="sf-footer-col sf-footer-col--care" aria-label="Customer care">

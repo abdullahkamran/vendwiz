@@ -3,7 +3,7 @@
   import { onMount } from 'svelte';
   import { page } from '$app/stores';
   import Seo from '$lib/components/storefront/Seo.svelte';
-  import { websiteJsonLd } from '$lib/seo';
+  import { absUrl, canonicalBase, storeJsonLd } from '$lib/seo';
   import { buildCategoryTree } from '$lib/utils/category-tree';
   import ProductMedia from '$lib/components/storefront/ProductMedia.svelte';
 
@@ -65,14 +65,29 @@
     : 'vertical'
   );
 
-  let websiteLd = $derived(websiteJsonLd($page.url.origin, store.name));
+  // The store (logo, contact, social profiles, return policy) and its site name, for search results
+  let storeLd = $derived.by(() => {
+    const origin = canonicalBase($page.url, store);
+    const returnPolicyUrl = data.policies?.includes('return') ? absUrl(origin, '/policies/return') : undefined;
+    return storeJsonLd({ origin, store, returnPolicyUrl });
+  });
+  // Share image for the home page (WhatsApp, Facebook…): the owner's first slide, else the newest
+  // product. Without either, Seo falls back to the logo.
+  let shareImage = $derived(ownSlides.find((s) => s.imageUrl)?.imageUrl ?? featured.find((p) => p.imageUrl)?.imageUrl ?? null);
 </script>
 
 <svelte:head>
   <title>{store.seoTitle || store.name}</title>
 </svelte:head>
 
-<Seo {store} type="website" jsonLd={websiteLd} />
+<Seo
+  {store}
+  type="website"
+  image={shareImage}
+  imageAlt={store.name}
+  card={shareImage ? 'summary_large_image' : 'summary'}
+  jsonLd={storeLd}
+/>
 
 <!-- ── Slideshow Hero ──────────────────────────────────────────────────────── -->
 <section class="sf-hero" style="background:var(--sf-hero-bg, var(--sf-primary)); color:var(--sf-hero-fg, var(--sf-on-primary));">
@@ -122,7 +137,7 @@
     {#if categoryTree.length > 0}
       {#each categoryTree as cat}
         <div class="sf-cat-card-group">
-          <a href="{basePath}/products?category={cat.id}" class="sf-cat-card" style="border:var(--sf-card-border); border-radius:var(--sf-radius-lg); box-shadow:var(--sf-card-shadow);">
+          <a href="{basePath}/categories/{cat.slug}" class="sf-cat-card" style="border:var(--sf-card-border); border-radius:var(--sf-radius-lg); box-shadow:var(--sf-card-shadow);">
             {#if cat.imageUrl}
               <img src={mediaUrl(cat.imageUrl)} alt={cat.name} class="sf-cat-img" />
             {:else}
@@ -133,7 +148,7 @@
           {#if cat.children.length > 0}
             <div class="sf-cat-subcats">
               {#each cat.children as child}
-                <a href="{basePath}/products?category={child.id}" class="sf-cat-subcat-link">{child.name}</a>
+                <a href="{basePath}/categories/{child.slug}" class="sf-cat-subcat-link">{child.name}</a>
               {/each}
             </div>
           {/if}

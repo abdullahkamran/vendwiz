@@ -79,3 +79,25 @@ export function verifiedDomain(store: {
 }): string | null {
 	return store.customDomain && store.customDomainVerifiedAt ? store.customDomain : null;
 }
+
+// Paths never redirected to the custom domain: API calls, built assets, the Android app's asset
+// links, the PWA manifest/icons/worker and uploads keep working on every address the store has.
+const NOT_REDIRECTED = /^\/(?:api|_app|\.well-known|manifest\.json|manifest-icon|pwa|uploads)(?:\/|$)/;
+
+/**
+ * Where a storefront request should be sent with a 301 so the store has a single address, or null
+ * to serve it here. A store with a verified custom domain is served only on that domain exactly as
+ * saved: its other spelling (www. or bare) and its <slug>.<root domain> subdomain redirect to it.
+ * Only page GETs move; see NOT_REDIRECTED. The /store/<slug> testing path is never redirected.
+ */
+export function canonicalRedirect(
+	store: { customDomain?: string | null; customDomainVerifiedAt?: Date | string | null },
+	request: { host: string; method: string; url: URL }
+): string | null {
+	const domain = verifiedDomain(store);
+	if (!domain || request.host === domain) return null;
+	if (request.method !== 'GET' && request.method !== 'HEAD') return null;
+	const { pathname, search } = request.url;
+	if (NOT_REDIRECTED.test(pathname) || pathname.endsWith('/__data.json')) return null;
+	return `https://${domain}${pathname}${search}`;
+}

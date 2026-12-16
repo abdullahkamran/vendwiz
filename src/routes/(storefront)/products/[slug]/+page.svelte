@@ -5,7 +5,7 @@
   import { page } from '$app/stores';
   import { goto } from '$app/navigation';
   import Seo from '$lib/components/storefront/Seo.svelte';
-  import { productJsonLd, stripHtml } from '$lib/seo';
+  import { absUrl, breadcrumbJsonLd, canonicalBase, productIdentifiers, productJsonLd, stripHtml } from '$lib/seo';
   import { checkAllGroupsSelected, findFirstMissingGroup } from '$lib/utils/product-selection';
   import { combinedStockFromData } from '$lib/utils/stock';
   import { saleDiscount, applySale } from '$lib/utils/pricing';
@@ -306,18 +306,44 @@
     store.description ||
     `Shop at ${store.name}`
   );
-  // SEO: Product JSON-LD block
-  let productLd = $derived(
-    productJsonLd({
-      origin: $page.url.origin,
+  // The product's category (and its parent), for the breadcrumb
+  let productCategory = $derived(
+    product.categoryId ? ((data.categories ?? []).find((c) => c.id === product.categoryId) ?? null) : null
+  );
+  let parentCategory = $derived(
+    productCategory?.parentId ? ((data.categories ?? []).find((c) => c.id === productCategory!.parentId) ?? null) : null
+  );
+
+  // SEO: Product and BreadcrumbList JSON-LD
+  let ldBase = $derived(canonicalBase($page.url, store));
+  let productLd = $derived.by(() => {
+    const { brand, sku } = productIdentifiers(attributes, variants);
+    return productJsonLd({
+      origin: ldBase,
       slug: product.slug,
       title: product.seoTitle || product.title,
       description: ldDesc,
       image: images[0]?.url || store.logoUrl || store.faviconUrl || '/favicon.svg',
+      images: images.map((i) => i.url),
       price: ldPrice,
+      regularPrice,
       currency: store.currencyCode ?? 'PKR',
-      inStock: stockStatus !== 'out'
-    })
+      inStock: stockStatus !== 'out',
+      brand,
+      sku,
+      reviews: approvedReviews.map((r) => ({ author: r.reviewerName, rating: r.rating, body: r.body, date: r.createdAt })),
+      store,
+      returnPolicyUrl: data.policies?.includes('return') ? absUrl(ldBase, '/policies/return') : undefined
+    });
+  });
+  let breadcrumbLd = $derived(
+    breadcrumbJsonLd([
+      { name: 'Home', url: absUrl(ldBase, '/') },
+      ...[parentCategory, productCategory]
+        .filter((c) => c !== null)
+        .map((c) => ({ name: c.name, url: absUrl(ldBase, `/categories/${c.slug}`) })),
+      { name: product.title, url: absUrl(ldBase, `/products/${product.slug}`) }
+    ])
   );
 </script>
 
@@ -330,9 +356,11 @@
   title={product.seoTitle || product.title}
   description={ldDesc}
   image={images[0]?.url}
+  imageAlt={images[0]?.alt || product.title}
   type="product"
   card="summary_large_image"
-  jsonLd={productLd}
+  price={{ amount: ldPrice, currency: store.currencyCode ?? 'PKR' }}
+  jsonLd={[productLd, breadcrumbLd]}
 />
 
 <!-- Toast -->
@@ -344,7 +372,15 @@
 <p class="pdp-breadcrumb">
   <a href="{basePath || '/'}">Home</a>
   <span> / </span>
-  <a href="{basePath}/products">Products</a>
+  {#if productCategory}
+    {#if parentCategory}
+      <a href="{basePath}/categories/{parentCategory.slug}">{parentCategory.name}</a>
+      <span> / </span>
+    {/if}
+    <a href="{basePath}/categories/{productCategory.slug}">{productCategory.name}</a>
+  {:else}
+    <a href="{basePath}/products">Products</a>
+  {/if}
   <span> / </span>
   <span>{product.title}</span>
 </p>

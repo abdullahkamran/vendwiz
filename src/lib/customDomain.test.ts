@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { isPlatformHost, normalizeDomain, toggleWww, verifiedDomain } from './customDomain';
+import { canonicalRedirect, isPlatformHost, normalizeDomain, toggleWww, verifiedDomain } from './customDomain';
 
 const ROOT = 'vendwiz.com';
 const APP = 'vendwiz.11devs.com';
@@ -39,5 +39,37 @@ describe('toggleWww / verifiedDomain', () => {
 		expect(verifiedDomain({ customDomain: 'a.com', customDomainVerifiedAt: null })).toBeNull();
 		expect(verifiedDomain({ customDomain: 'a.com', customDomainVerifiedAt: new Date() })).toBe('a.com');
 		expect(verifiedDomain({ customDomain: null, customDomainVerifiedAt: new Date() })).toBeNull();
+	});
+});
+
+describe('canonicalRedirect', () => {
+	const store = { customDomain: 'mystore.com', customDomainVerifiedAt: new Date() };
+	const req = (host: string, path = '/', method = 'GET') => ({ host, method, url: new URL(`https://${host}${path}`) });
+
+	it('leaves the saved domain alone', () => {
+		expect(canonicalRedirect(store, req('mystore.com', '/products/a'))).toBeNull();
+	});
+
+	it('sends the www twin and the subdomain to the saved domain, keeping path and query', () => {
+		expect(canonicalRedirect(store, req('www.mystore.com', '/products/a?v=1'))).toBe('https://mystore.com/products/a?v=1');
+		expect(canonicalRedirect(store, req('shop.vendwiz.com', '/'))).toBe('https://mystore.com/');
+	});
+
+	it('works the other way round when the saved domain is the www form', () => {
+		const www = { ...store, customDomain: 'www.mystore.com' };
+		expect(canonicalRedirect(www, req('mystore.com', '/about'))).toBe('https://www.mystore.com/about');
+	});
+
+	it('does nothing without a verified domain', () => {
+		expect(canonicalRedirect({ customDomain: 'mystore.com', customDomainVerifiedAt: null }, req('shop.vendwiz.com'))).toBeNull();
+		expect(canonicalRedirect({}, req('shop.vendwiz.com'))).toBeNull();
+	});
+
+	it('only moves page GETs', () => {
+		expect(canonicalRedirect(store, req('shop.vendwiz.com', '/checkout', 'POST'))).toBeNull();
+		expect(canonicalRedirect(store, req('shop.vendwiz.com', '/', 'HEAD'))).toBe('https://mystore.com/');
+		for (const path of ['/api/storefront/cart', '/_app/immutable/x.js', '/.well-known/assetlinks.json', '/manifest.json', '/manifest-icon/192', '/pwa/sw.js', '/uploads/a/products/b.webp', '/products/__data.json']) {
+			expect(canonicalRedirect(store, req('shop.vendwiz.com', path))).toBeNull();
+		}
 	});
 });

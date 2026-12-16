@@ -10,7 +10,13 @@
   <title>{data.title} | {store.name}</title>
 </svelte:head>
 
-<Seo {store} title="{data.title} | {store.name}" description="{data.title} — {store.name}" />
+<!-- Until the owner writes it, the page is a placeholder: kept out of search results -->
+<Seo
+  {store}
+  title="{data.title} | {store.name}"
+  description={data.description || `Learn more about ${store.name}.`}
+  noindex={!data.html}
+/>
 
 <div class="about-wrap">
   <h1 style="font-size:2rem; font-weight:800; color:var(--sf-text); margin:0 0 32px;">{data.title}</h1>

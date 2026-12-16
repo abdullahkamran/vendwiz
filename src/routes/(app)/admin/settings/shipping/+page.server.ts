@@ -3,6 +3,7 @@ import { db } from '$lib/server/db';
 import { stores } from '$lib/server/db/schema';
 import { eq } from 'drizzle-orm';
 import { updateStore } from '$lib/server/stores';
+import { COUNTRIES } from '$lib/countries';
 import type { PageServerLoad, Actions } from './$types';
 
 export const load: PageServerLoad = async ({ locals }) => {
@@ -47,6 +48,20 @@ export const actions: Actions = {
 			}
 			const showPerItemShippingRule = data.get('showPerItemShippingRule') === 'on';
 
+			// Where the store ships and its return window, for Google's shipping / return details
+			const country = ((data.get('country') as string) ?? '').trim().toUpperCase() || null;
+			if (country && !COUNTRIES.some((c) => c.iso === country)) {
+				return fail(400, { success: false, error: 'Choose a country from the list.' });
+			}
+			const returnDaysStr = ((data.get('returnDays') as string) ?? '').trim();
+			let returnDays: number | null = null;
+			if (returnDaysStr) {
+				returnDays = Number(returnDaysStr);
+				if (!Number.isInteger(returnDays) || returnDays < 0 || returnDays > 365) {
+					return fail(400, { success: false, error: 'Enter the return window as a whole number of days from 0 to 365, or leave it blank.' });
+				}
+			}
+
 			await updateStore({ ownerId: locals.user!.id }, {
 				shippingFee: shippingFee.toFixed(2),
 				freeShippingThreshold: freeShippingThreshold !== null ? freeShippingThreshold.toFixed(2) : null,
@@ -54,7 +69,9 @@ export const actions: Actions = {
 				perItemShippingFee,
 				showPerItemShippingRule,
 				taxRate: taxRate.toFixed(4),
-				taxLabel
+				taxLabel,
+				country,
+				returnDays
 			});
 
 			return { success: true, error: null };

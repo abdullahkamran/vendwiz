@@ -5,6 +5,7 @@ import { stores } from '$lib/server/db/schema';
 import { invalidateDomain, updateStore } from '$lib/server/stores';
 import { serverPublicIp, verifyDomainDns } from '$lib/server/customDomain';
 import { normalizeDomain, toggleWww } from '$lib/customDomain';
+import { parseSiteVerification } from '$lib/seo';
 import type { Actions, PageServerLoad } from './$types';
 
 function requireStore(locals: App.Locals) {
@@ -17,7 +18,8 @@ export const load: PageServerLoad = async ({ locals }) => {
 	return {
 		serverIp: serverPublicIp(),
 		domain: store.customDomain,
-		verifiedAt: store.customDomainVerifiedAt
+		verifiedAt: store.customDomainVerifiedAt,
+		googleSiteVerification: store.googleSiteVerification
 	};
 };
 
@@ -36,6 +38,19 @@ async function checkAndMark(storeId: string, domain: string, ip: string, wasVeri
 }
 
 export const actions: Actions = {
+	searchConsole: async ({ request, locals }) => {
+		const store = requireStore(locals);
+		const token = parseSiteVerification(String((await request.formData()).get('googleSiteVerification') ?? ''));
+		if (token === undefined) {
+			return fail(400, {
+				action: 'searchConsole',
+				error: 'That doesn\'t look like a Google verification code. Paste the HTML tag Google gives you, or just the code inside content="…".'
+			});
+		}
+		await updateStore({ id: store.id }, { googleSiteVerification: token });
+		return { action: 'searchConsole', saved: true };
+	},
+
 	save: async ({ request, locals }) => {
 		const store = requireStore(locals);
 		const ip = serverPublicIp();
